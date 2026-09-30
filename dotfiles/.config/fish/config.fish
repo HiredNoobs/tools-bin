@@ -9,6 +9,7 @@
 set -gx EDITOR vim
 set -gx TOOLS_BIN ~/tools-bin/bin
 fish_add_path $TOOLS_BIN
+fish_add_path ~/.local/bin
 
 set -gx ANSIBLE_HOST_KEY_CHECKING false
 
