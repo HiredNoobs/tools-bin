@@ -65,7 +65,8 @@ function configure_hyprland {
   # Terminal apps (vim, yazi) opened from other apps run in kitty
   rsync -av "$ROOT/dotfiles/.config/xdg-terminals.list" "$HOME/.config/xdg-terminals.list"
 
-  rsync -av "$ROOT/images/wallpapers/nord_scenary.png"  "$HOME/.cache/current-wallpaper"
+  # Only the first time: after that, the wallpaper picker changes it
+  rsync -av --ignore-existing "$ROOT/images/wallpapers/nord_scenary.png" "$HOME/.cache/current-wallpaper"
   rsync -av --delete "$ROOT/images/wallpapers/"         "$HOME/Pictures/wallpapers/"
   rsync -av --delete "$ROOT/images/profile-pictures/"   "$HOME/Pictures/profile-pictures/"
   mkdir -p "$HOME/Pictures/screenshots"  # Used by the screenshot keybinds and swappy
