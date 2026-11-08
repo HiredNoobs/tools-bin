@@ -135,6 +135,12 @@ hl.layer_rule({
     no_screen_share = true
 })
 
+-- The drop preview fades itself in and out as it follows the cursor
+hl.layer_rule({
+    match = { namespace = "quickshell-drop-preview" },
+    no_anim = true
+})
+
 -------------------------------------------------------
 -- Workspace placement
 -------------------------------------------------------

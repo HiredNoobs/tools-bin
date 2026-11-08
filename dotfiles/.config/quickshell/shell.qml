@@ -16,6 +16,7 @@ import qs.services
 import qs.settings
 import qs.switcher
 import qs.wallpaper
+import qs.windowdrag
 
 ShellRoot {
     id: root
@@ -272,6 +273,9 @@ ShellRoot {
             launcher.toggle("cheatsheet");
         }
     }
+
+    // Where a tiled window being dragged will land (Hyprland's drop_preview.lua)
+    DropPreview {}
 
     // Alt+Tab
     AltTab {

@@ -31,8 +31,8 @@ hl.bind(mainMod .. " + F", hl.dsp.window.float({ action = "toggle" }), { descrip
 hl.bind(mainMod .. " + Q", hl.dsp.window.close(), { description = "Quit window" })
 hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.window.kill(), { description = "Kill window" })
 
--- Dragging and resizing windows
-hl.bind(mainMod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true, description = "Drag window" })
+-- Dragging and resizing windows (a dragged tiled window shows where it will land)
+require("hyprland.drop_preview").bind_drag(mainMod .. " + mouse:272", { mouse = true, description = "Drag window" })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "Resize window" })
 
 -------------------------------------------------------
