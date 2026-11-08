@@ -48,6 +48,17 @@ hl.window_rule({
     focus_on_activate = false
 })
 
+-- Steam's floating windows (the updater, dialogs) are centred on the screen they open on; left
+-- alone they place themselves on XWayland's whole desktop, i.e. across both screens. Its menus
+-- are untitled windows and stay where Steam puts them.
+hl.window_rule({
+    match = {
+        class = "steam",
+        initial_title = ".+"
+    },
+    center = true
+})
+
 hl.window_rule({
     match = {
         initial_class = "steam",
