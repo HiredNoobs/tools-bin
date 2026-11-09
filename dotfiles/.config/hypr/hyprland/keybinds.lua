@@ -4,6 +4,9 @@
 
 local mainMod = "SUPER"
 
+-- Exec rules for an app opened in a floating window, centred and half the screen's size
+local half_screen = { float = true, center = true, size = { "monitor_w*0.5", "monitor_h*0.5" } }
+
 -------------------------------------------------------
 -- Window control
 -------------------------------------------------------
@@ -99,8 +102,10 @@ end
 
 hl.bind("ALT + TAB", switcher_step("next"), { description = "Switch to the previous workspace (hold Alt to pick)" })
 hl.bind("ALT + SHIFT + TAB", switcher_step("prev"), { description = "Workspace switcher, backwards" })
--- Releasing Alt, whatever else is held, and still passed on to the app. ignore_mods should cover
--- every case; the explicit Alt and Alt+Shift ones are a safety net (a second commit does nothing)
+-- Releasing Alt commits, whatever else is held, and the release still reaches the app. The
+-- ignore_mods bind matches any modifiers; the Alt and Alt+Shift binds repeat it for a release
+-- reported with exactly those held (the end of an Alt+Tab or Alt+Shift+Tab hold), in case the
+-- ignore_mods bind misses it. A second commit for the same hold does nothing.
 for _, key in ipairs({ "ALT_L", "ALT_R" }) do
     for _, mods in ipairs({ "", "ALT + ", "ALT + SHIFT + " }) do
         hl.bind(mods .. key, switcher_commit, { release = true, non_consuming = true, ignore_mods = mods == "" })
@@ -138,13 +143,13 @@ hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("qs ipc call launcher wallpaper"), { 
 
 hl.bind(mainMod .. " + T", hl.dsp.exec_cmd("kitty -1"), { description = "Open Terminal" })
 -- The file manager and browser are the ones chosen in Settings › Default apps
-hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("~/.config/hypr/scripts/open-default inode/directory 'kitty yazi'", { float = true, center = true, size = { "monitor_w*0.5", "monitor_h*0.5" } }), { description = "Open File Explorer" })
+hl.bind(mainMod .. " + E", hl.dsp.exec_cmd("~/.config/hypr/scripts/open-default inode/directory 'kitty yazi'", half_screen), { description = "Open File Explorer" })
 hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("~/.config/hypr/scripts/open-default x-scheme-handler/https firefox"), { description = "Open web browser" })
 hl.bind(mainMod .. " + C", hl.dsp.exec_cmd("code"), { description = "Open Code Editor" })
 hl.bind(mainMod .. " + S", hl.dsp.exec_cmd("steam"), { description = "Open Steam" })
 hl.bind(mainMod .. " + D", hl.dsp.exec_cmd("discord"), { description = "Open Discord" })
 
-hl.bind("CONTROL + SHIFT + ESCAPE", hl.dsp.exec_cmd("kitty bash -c btop", { float = true, center = true, size = { "monitor_w*0.5", "monitor_h*0.5" } }), { description = "Open btop" })
+hl.bind("CONTROL + SHIFT + ESCAPE", hl.dsp.exec_cmd("kitty btop", half_screen), { description = "Open btop" })
 
 -- Bar toggle
 hl.bind("CONTROL + ESCAPE", hl.dsp.exec_cmd("qs ipc call bar toggle || qs"), { description = "Toggle bar" })
@@ -156,26 +161,23 @@ hl.bind("CONTROL + ESCAPE", hl.dsp.exec_cmd("qs ipc call bar toggle || qs"), { d
 -- Screenshot menu
 hl.bind("PRINT", hl.dsp.exec_cmd("qs ipc call launcher screenshot"), { description = "Toggle screenshot menu" })
 
+-- Shell command that saves a screenshot (grim with `grim_args`) as a new file "$f" in
+-- ~/Pictures/screenshots, says where in a notification and copies it to the clipboard
+local function screenshot(name, grim_args)
+    local file = "$HOME/Pictures/screenshots/" .. name .. os.date("-%Y%m%d_%H%M%S-") .. math.random(32767) .. ".png"
+    return string.format([[f="%s"; grim %s "$f" && notify-send -i "$f" "Screenshot saved to '$f'" && wl-copy < "$f"]], file, grim_args)
+end
+
 -- Select area, saves unedited file, copies to clipboard, then opens file in swappy. Pressed
 -- again while selecting, it cancels (rather than stacking another selection on top)
 hl.bind(mainMod .. " + PRINT", function()
-    local file = "$HOME/Pictures/screenshots/snip-" .. os.date("%Y%m%d_%H%M%S-") .. math.random(32767) .. ".png"
-    local grim = "grim -g \"$(slurp)\" \"" .. file .. "\""
-    local message = " && notify-send -i \"" .. file .. "\" \"Screenshot saved to '" .. file .. "'\""
-    local copy = " && wl-copy < \"" .. file .. "\""
-    local swappy = " && swappy -f \"" .. file .. "\""
-
-    hl.dispatch(hl.dsp.exec_cmd("if pgrep -x slurp >/dev/null; then pkill -x slurp; else " .. grim .. message .. copy .. swappy .. "; fi"))
+    local snip = screenshot("snip", [[-g "$(slurp)"]])
+    hl.dispatch(hl.dsp.exec_cmd("if pgrep -x slurp >/dev/null; then pkill -x slurp; else " .. snip .. [[ && swappy -f "$f"; fi]]))
 end, { description = "Screenshot - Select area" })
 
 -- Full screen saves file, copies to clipboard
 hl.bind("ALT + PRINT", function()
-    local file = "$HOME/Pictures/screenshots/full-" .. os.date("%Y%m%d_%H%M%S-") .. math.random(32767) .. ".png"
-    local grim = "grim \"" .. file .. "\""
-    local message = " && notify-send -i \"" .. file .. "\" \"Screenshot saved to '" .. file .. "'\""
-    local copy = " && wl-copy < \"" .. file .. "\""
-
-    hl.dispatch(hl.dsp.exec_cmd(grim .. message .. copy))
+    hl.dispatch(hl.dsp.exec_cmd(screenshot("full", "")))
 end, { description = "Screenshot - fullscreen" })
 
 -------------------------------------------------------

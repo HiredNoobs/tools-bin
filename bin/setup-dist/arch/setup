@@ -4,8 +4,8 @@
 # It doesn't do anything when executed directly.
 
 # Installs packages and marks them explicitly installed. --needed skips packages that are already
-# here as another package's dependency, and those get removed by `pacman -Rns` or an orphan cleanup
-# once nothing depends on them any more (this took out networkmanager, bluez and playerctl).
+# here as another package's dependency, and those would be removed by `pacman -Rns` or an orphan
+# cleanup once nothing depends on them any more.
 function pacman_install {
   sudo pacman -S --needed --noconfirm "$@" && sudo pacman -D --asexplicit --quiet "$@"
 }

@@ -4,13 +4,17 @@ local workspaces = require("hyprland.workspaces")
 -- Window rules
 -------------------------------------------------------
 
--- Browser
-hl.window_rule({
-    match = { class = "firefox" },
-    no_initial_focus = true,
-    focus_on_activate = false
-})
+-- Firefox, Steam and Discord don't take focus, either when a window opens or when one asks for
+-- attention
+for _, class in ipairs({ "firefox", "steam", "discord" }) do
+    hl.window_rule({
+        match = { class = class },
+        no_initial_focus = true,
+        focus_on_activate = false
+    })
+end
 
+-- Firefox's private windows are hidden from screen shares
 hl.window_rule({
     match = {
         class = "firefox",
@@ -40,13 +44,6 @@ for _, modal_title in ipairs(modal_titles) do
         size = { "monitor_w*0.5", "monitor_h*0.5" }
     })
 end
-
--- Steam
-hl.window_rule({
-    match = { class = "steam" },
-    no_initial_focus = true,
-    focus_on_activate = false
-})
 
 -- Steam's floating windows (the updater, dialogs) are centred on the screen they open on; left
 -- alone they place themselves on XWayland's whole desktop, i.e. across both screens. Its menus
@@ -84,13 +81,6 @@ hl.window_rule({
     no_shadow = true,
     opaque = true,
     immediate = true,
-})
-
--- Discord
-hl.window_rule({
-    match = { class = "discord" },
-    no_initial_focus = true,
-    focus_on_activate = false
 })
 
 -- Quickshell's settings window (Super+I)

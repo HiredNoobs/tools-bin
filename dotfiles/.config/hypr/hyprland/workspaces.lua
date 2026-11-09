@@ -17,6 +17,11 @@ local M = {}
 M.roles = {}
 
 local role_order = { "main", "second", "third", "fourth" }
+local role_index = {} -- Role -> its place in role_order
+for index, role in ipairs(role_order) do
+    role_index[role] = index
+end
+
 local placements = {}
 -- Rules made by the last apply(), switched off before new ones are made
 local active_rules = {}
@@ -55,15 +60,20 @@ local function assign()
     return assigned
 end
 
+-- Workspace id for "N on the monitor with `role`": main has 1-10, second 11-20 and so on
+local function workspace_id(role, n)
+    return (role_index[role] - 1) * 10 + n
+end
+
 -- Workspace id for "N on the main monitor"
 function M.main(n)
-    return n
+    return workspace_id("main", n)
 end
 
 -- Workspace id for "N on the second monitor". While it's unplugged its workspaces sit on the
 -- main monitor, and anything sent there goes back when it's plugged in again.
 function M.second(n)
-    return 10 + n
+    return workspace_id("second", n)
 end
 
 -- Shows the second monitor's workspace N. Normally that focuses it (the cursor moves over);
@@ -103,12 +113,9 @@ local function apply(move_back)
     end
 
     -- Each connected monitor's range lives on it
-    for index, role in ipairs(role_order) do
-        local name = assigned[role]
-        if name then
-            for n = 1, 10 do
-                keep(hl.workspace_rule({ workspace = tostring((index - 1) * 10 + n), monitor = name }))
-            end
+    for role, name in pairs(assigned) do
+        for n = 1, 10 do
+            keep(hl.workspace_rule({ workspace = tostring(workspace_id(role, n)), monitor = name }))
         end
     end
 
@@ -120,10 +127,8 @@ local function apply(move_back)
     -- Apps on their role's monitor, or the same number on main when it isn't connected
     for _, placement in ipairs(placements) do
         local target = placement.workspace
-        for index, role in ipairs(role_order) do
-            if role == placement.role and assigned[role] then
-                target = (index - 1) * 10 + placement.workspace
-            end
+        if assigned[placement.role] then
+            target = workspace_id(placement.role, placement.workspace)
         end
         keep(hl.window_rule({ match = placement.match, workspace = target .. " silent" }))
     end

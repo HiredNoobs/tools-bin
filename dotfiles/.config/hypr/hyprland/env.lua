@@ -15,7 +15,6 @@ hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("QT_QPA_PLATFORMTHEME", "qt6ct")
 hl.env("QT_AUTO_SCREEN_SCALE_FACTOR", "1")
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
-hl.env("QT_AUTO_SCREEN_SCALE_FACTOR", "1")
 hl.env("QT_STYLE_OVERRIDE", "kvantum")
 
 -- Toolkit backend variables
@@ -35,8 +34,11 @@ hl.env("MOZ_ENABLE_WAYLAND", "1")
 -- Theme
 -------------------------------------------------------
 
-hl.env("HYPRCURSOR_THEME", "catppuccin-latte-red-cursors")
-hl.env("HYPRCURSOR_SIZE", "32")
+-- The cursor for hyprcursor and XCursor apps, until Settings › Appearance chooses (appearance.lua)
+local cursor, cursor_size = "catppuccin-latte-red-cursors", "32"
 
-hl.env("XCURSOR_THEME", "catppuccin-latte-red-cursors")
-hl.env("XCURSOR_SIZE", "32")
+hl.env("HYPRCURSOR_THEME", cursor)
+hl.env("HYPRCURSOR_SIZE", cursor_size)
+
+hl.env("XCURSOR_THEME", cursor)
+hl.env("XCURSOR_SIZE", cursor_size)

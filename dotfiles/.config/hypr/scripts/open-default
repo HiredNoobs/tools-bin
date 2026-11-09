@@ -4,23 +4,28 @@
 # process's and Hyprland's exec rules (float, size) still apply to it.
 # Usage: open-default <mime type> <fallback command, if there's no default>
 
+# A key's value from the desktop file's [Desktop Entry] group (not an action's)
+key() {
+  sed -n '/^\[Desktop Entry\]/,/^\[/{s/^'"$1"'=//p}' "$file" | head -n 1
+}
+
+# The default app's desktop file, from the first data dir that has it
 id=$(xdg-mime query default "$1")
 file=""
 if [ -n "$id" ]; then
-  for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" $(echo "${XDG_DATA_DIRS:-/usr/local/share:/usr/share}" | tr : ' '); do
+  IFS=:
+  for dir in "${XDG_DATA_HOME:-$HOME/.local/share}" ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do
     if [ -f "$dir/applications/$id" ]; then
       file="$dir/applications/$id"
       break
     fi
   done
+  unset IFS
 fi
-[ -n "$file" ] || exec sh -c "$2"
 
-# From the [Desktop Entry] group (not an action's), without the %f/%u-style field codes
-key() {
-  sed -n '/^\[Desktop Entry\]/,/^\[/{s/^'"$1"'=//p}' "$file" | head -n 1
-}
-command=$(key Exec | sed 's/ *%[fFuUdDnNickvm]//g; s/%%/%/g')
+# Its command, without the %f/%u-style field codes
+command=""
+[ -n "$file" ] && command=$(key Exec | sed 's/ *%[fFuUdDnNickvm]//g; s/%%/%/g')
 [ -n "$command" ] || exec sh -c "$2"
 
 if [ "$(key Terminal)" = true ]; then

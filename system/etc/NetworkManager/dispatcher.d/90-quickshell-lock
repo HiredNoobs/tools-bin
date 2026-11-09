@@ -7,8 +7,10 @@ case "$2" in
   *) exit 0 ;;
 esac
 
-mkdir -p /run/quickshell-lock
+dir=/run/quickshell-lock
+mkdir -p "$dir"
 # From the last scan (no rescan), without the terse output's escaping of ":" and "\"
-nmcli -t -f ACTIVE,SSID dev wifi list --rescan no 2>/dev/null | sed -n 's/^yes://p' | head -n 1 | sed 's/\\\(.\)/\1/g' > /run/quickshell-lock/ssid.new
-chmod 644 /run/quickshell-lock/ssid.new
-mv /run/quickshell-lock/ssid.new /run/quickshell-lock/ssid
+nmcli -t -f ACTIVE,SSID dev wifi list --rescan no 2>/dev/null |
+  sed -n '/^yes:/{s/^yes://; s/\\\(.\)/\1/g; p; q;}' > "$dir/ssid.new"
+chmod 644 "$dir/ssid.new"
+mv "$dir/ssid.new" "$dir/ssid"
