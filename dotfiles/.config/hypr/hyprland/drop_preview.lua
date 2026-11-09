@@ -22,9 +22,7 @@ local INTERVAL = 16
 -- Boxes are kept as their four edges; this is the direction each side faces outward
 local OUTWARD = { left = -1, top = -1, right = 1, bottom = 1 }
 
--- Windows tiled when the drag button went down
-local tiled_at_press = {}
--- The address of the window being dragged, once it's known to have been tiled
+-- The address of the tiled window being dragged
 local dragged = nil
 -- The last outline sent, so only changes go out
 local sent = ""
@@ -96,6 +94,42 @@ local function window_in(cell, layout)
     return window
 end
 
+-- Whether `point` is on `window`, its border included
+local function is_under(point, window, border)
+    local box = window_box(window)
+    return point.x >= box.left - border and point.x < box.right + border
+        and point.y >= box.top - border and point.y < box.bottom + border
+end
+
+-- The tiled window a drag starting now picks up: the one under the cursor, unless a floating
+-- window is over it (floating windows are always on top), on the shown workspace or an open
+-- special workspace over it
+local function tiled_under_cursor()
+    local cursor = hl.get_cursor_pos()
+    local monitor = cursor and hl.get_monitor_at(cursor.x, cursor.y)
+    if not monitor then
+        return nil
+    end
+
+    local workspace, special = monitor.active_workspace, monitor.active_special_workspace
+    local border = hl.get_config("general.border_size")
+    local tiled = nil
+    for _, window in ipairs(hl.get_windows({ mapped = true })) do
+        local on = window.workspace and window.workspace.id
+        local shown = window.pinned or on == workspace.id or (special and on == special.id)
+        if shown and not window.hidden and is_under(cursor, window, border) then
+            if window.floating then
+                return nil
+            end
+            -- The special workspace's windows cover the ones beneath
+            if not tiled or on ~= workspace.id then
+                tiled = window
+            end
+        end
+    end
+    return tiled
+end
+
 local function distance_squared(point, box)
     local dx = math.max(box.left - point.x, 0, point.x - box.right)
     local dy = math.max(box.top - point.y, 0, point.y - box.bottom)
@@ -143,21 +177,14 @@ end
 
 local function stop()
     dragged = nil
-    tiled_at_press = {}
     timer:set_enabled(false)
     sent = ""
     hl.dispatch(hl.dsp.event("droppreview>>"))
 end
 
 local function follow()
-    -- The drag focuses the window it picked up
-    if not dragged then
-        local window = hl.get_active_window()
-        dragged = window and window.floating and tiled_at_press[window.address] and window.address
-    end
-
-    -- Not a tiled window's drag, or it's been dropped (tiled again) or closed
-    local window = dragged and hl.get_window("address:" .. dragged)
+    -- Dropped (tiled again) or closed
+    local window = hl.get_window("address:" .. dragged)
     if not window or not window.floating then
         stop()
         return
@@ -173,11 +200,12 @@ local function follow()
 end
 
 local function pressed()
-    tiled_at_press = {}
-    for _, window in ipairs(hl.get_windows({ floating = false })) do
-        tiled_at_press[window.address] = true
+    local window = tiled_under_cursor()
+    if not window then
+        return
     end
 
+    dragged = window.address
     if timer then
         timer:set_enabled(true)
     else
@@ -185,11 +213,30 @@ local function pressed()
     end
 end
 
+-- The drag is over, whatever became of the window: floating it mid-drag ends the drag and
+-- leaves it floating, so it's never tiled again
+local function drag_over()
+    if dragged then
+        stop()
+    end
+end
+
 -- Binds `key` to drag windows, with the preview. Binds on one key run in the order they're
--- made, so the preview's goes first, to see the windows tiled before the drag picks one up.
+-- made, so the preview's goes first, to see the window under the cursor before the drag floats it.
+-- A release matches the modifiers held at the press, so letting go of them first doesn't stop it.
 function M.bind_drag(key, options)
     hl.bind(key, pressed, { non_consuming = true })
     hl.bind(key, hl.dsp.window.drag(), options)
+    hl.bind(key, drag_over, { release = true, non_consuming = true })
+end
+
+-- Binds `key` to `dispatcher`, ending the preview first: for actions that end a drag without
+-- tiling the window again, such as floating it
+function M.bind_drag_ending(key, dispatcher, options)
+    hl.bind(key, function()
+        drag_over()
+        hl.dispatch(dispatcher)
+    end, options)
 end
 
 return M

@@ -4,6 +4,9 @@
 
 local mainMod = "SUPER"
 
+-- Outlines where a dragged tiled window will land
+local drop_preview = require("hyprland.drop_preview")
+
 -- Exec rules for an app opened in a floating window, centred and half the screen's size
 local half_screen = { float = true, center = true, size = { "monitor_w*0.5", "monitor_h*0.5" } }
 
@@ -27,15 +30,15 @@ hl.bind(mainMod .. " + SHIFT + DOWN", hl.dsp.window.move({ direction = "down" })
 hl.bind(mainMod .. " + F11", hl.dsp.window.fullscreen_state({ internal = 1, client = 0, action = "toggle" }), { description = "Toggle maximise window" })
 hl.bind(mainMod .. " + RETURN", hl.dsp.window.fullscreen_state({ internal = 2, client = 2, action = "toggle" }), { description = "Toggle fullscreen window" })
 
--- Toggle floating
-hl.bind(mainMod .. " + F", hl.dsp.window.float({ action = "toggle" }), { description = "Toggle window floating" })
+-- Toggle floating (mid-drag, this ends the drag)
+drop_preview.bind_drag_ending(mainMod .. " + F", hl.dsp.window.float({ action = "toggle" }), { description = "Toggle window floating" })
 
 -- Closing windows
 hl.bind(mainMod .. " + Q", hl.dsp.window.close(), { description = "Quit window" })
 hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.window.kill(), { description = "Kill window" })
 
 -- Dragging and resizing windows (a dragged tiled window shows where it will land)
-require("hyprland.drop_preview").bind_drag(mainMod .. " + mouse:272", { mouse = true, description = "Drag window" })
+drop_preview.bind_drag(mainMod .. " + mouse:272", { mouse = true, description = "Drag window" })
 hl.bind(mainMod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true, description = "Resize window" })
 
 -------------------------------------------------------
