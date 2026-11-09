@@ -121,12 +121,20 @@ Singleton {
     // kept as a picture only when no text came with it, named after its contents so a repeat is
     // the same file. Other copies with no text (e.g. JPEG only) aren't kept. Copied text can't
     // contain the separator (it's taken out), so it can't pass for more records.
+    //
+    // It runs until qs exits (the tail) or this is stopped. wl-paste and the tail also end with
+    // the bash above them (setpriv), as a config reload kills it before its trap can run. If
+    // wl-paste quits by itself it starts again, keeping the pictures entries still show; the
+    // folder is only emptied when there are none.
     Process {
-        running: root.enabled
-        // The watcher runs until the shell exits (tail --pid; killing qs would orphan it
-        // otherwise) or this is stopped
-        command: ["sh", "-c", `rm -rf "$1" && mkdir -p -m 700 "$1" || exit 1
-        wl-paste --watch sh -c '
+        id: watcher
+
+        // While waiting to start again after wl-paste quit
+        property bool restarting: false
+
+        running: root.enabled && !restarting
+        command: ["bash", "-c", `{ [ "$2" = keep ] || rm -rf "$1"; } && mkdir -p -m 700 "$1" || exit 1
+        setpriv --pdeathsig TERM wl-paste --watch sh -c '
             cat >/dev/null
             [ "$CLIPBOARD_STATE" = sensitive ] && { printf "S\\t\\036"; exit 0; }
             [ "$CLIPBOARD_STATE" = data ] || exit 0
@@ -139,9 +147,20 @@ Singleton {
             fi
         ' "$1" &
         watcher=$!
-        trap 'kill $watcher 2>/dev/null' EXIT TERM INT
-        tail --pid=$PPID -f /dev/null &
-        wait $!`, "sh", root.imageDir]
+        setpriv --pdeathsig TERM tail --pid=$PPID -f /dev/null &
+        guard=$!
+        trap 'kill $watcher $guard 2>/dev/null' EXIT
+        wait -n`, "bash", root.imageDir, root.entries.length > 0 ? "keep" : "wipe"]
+        onExited: exitCode => {
+            if (!root.enabled)
+                return;
+            console.warn(`Clipboard: wl-paste quit (exit ${exitCode}), starting it again`);
+            restarting = true;
+            restart.start();
+        }
+        stderr: SplitParser {
+            onRead: data => console.warn(`Clipboard: ${data}`)
+        }
         stdout: SplitParser {
             splitMarker: "\u001e"
             onRead: data => {
@@ -159,6 +178,13 @@ Singleton {
                     root.add({ image: value });
             }
         }
+    }
+
+    // A second's pause, so a wl-paste that can't start isn't retried flat out
+    Timer {
+        id: restart
+        interval: 1000
+        onTriggered: watcher.restarting = false
     }
 
     // Entries going back on the clipboard; the newest waits if one is still being handed over
