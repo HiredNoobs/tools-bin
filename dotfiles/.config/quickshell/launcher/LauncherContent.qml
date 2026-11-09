@@ -152,11 +152,6 @@ Item {
         search.focusInput();
     }
 
-    function move(delta: int): void {
-        if (results.length > 0)
-            selected = Math.max(0, Math.min(results.length - 1, selected + delta));
-    }
-
     // Enter: what the current mode does with the input (Shift+Enter: `>` runs in the background)
     function accept(shift: bool): void {
         if (mode === "calc") {
@@ -268,7 +263,7 @@ Item {
             pageRows: root.visibleRows
             onAccepted: shift => root.accept(shift)
             onEscaped: root.closeRequested()
-            onMoved: delta => root.move(delta)
+            onMoved: delta => root.selected = search.stepped(root.selected, delta, root.results.length)
         }
 
         GridView {

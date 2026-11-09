@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Dialogs
-import Quickshell
 import Quickshell.Io
 import Quickshell.Networking
 import qs
@@ -242,7 +241,6 @@ Column {
                     anchors.verticalCenter: parent.verticalCenter
                     label: "Connect"
                     enabled: ssid.text.trim() !== ""
-                    opacity: enabled ? 1 : 0.4
                     onClicked: hidden.submit()
                 }
             }
@@ -335,7 +333,6 @@ Column {
                     label: "Import"
                     highlighted: path.text.trim() !== ""
                     enabled: path.text.trim() !== ""
-                    opacity: enabled ? 1 : 0.4
                     onClicked: importer.submit()
                 }
             }
@@ -344,7 +341,7 @@ Column {
                 id: fileDialog
                 title: "WireGuard config"
                 nameFilters: ["WireGuard config (*.conf)", "All files (*)"]
-                currentFolder: `file://${Quickshell.env("HOME")}/Downloads`
+                currentFolder: `file://${Exec.home}/Downloads`
                 onAccepted: path.text = decodeURIComponent(selectedFile.toString().replace(/^file:\/\//, ""))
             }
         }
@@ -633,7 +630,6 @@ Column {
                 label: editor.connection.active ? "Apply and reconnect" : "Apply"
                 highlighted: true
                 enabled: editor.valid
-                opacity: enabled ? 1 : 0.4
                 onClicked: {
                     // Only what changed: the rest of the connection's settings stay as they are
                     const changes = {};

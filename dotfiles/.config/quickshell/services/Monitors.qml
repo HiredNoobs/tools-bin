@@ -18,8 +18,23 @@ Singleton {
     readonly property var enabledMonitors: monitors.filter(m => !m.disabled)
     property string lastError: ""
 
-    readonly property string savedPath: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/hypr/monitors.lua"
+    readonly property string savedPath: `${Exec.configDir}/hypr/monitors.lua`
     property bool hasSaved: false
+    // Each screen's scale and rotation in the saved layout: { name: { scale, transform } }
+    property var savedSpecs: ({})
+
+    function parseSaved(text: string): var {
+        const specs = {};
+        for (const line of text.split("\n")) {
+            const output = line.match(/^hl\.monitor\(\{.*\boutput = "([^"]*)"/);
+            if (!output)
+                continue;
+            const scale = line.match(/\bscale = ([\d.]+)/);
+            const transform = line.match(/\btransform = (\d+)/);
+            specs[output[1]] = { scale: scale ? Number(scale[1]) : undefined, transform: transform ? Number(transform[1]) : undefined };
+        }
+        return specs;
+    }
 
     readonly property var scales: [1, 1.25, 1.5, 2]
     // Finer steps for the settings window
@@ -73,20 +88,19 @@ Singleton {
         return enabledMonitors.find(m => m.name !== name) ?? null;
     }
 
-    // Lua table literal for hl.monitor
+    // The hl.monitor call for a spec
     function luaSpec(spec: var): string {
-        const fields = Object.entries(spec).map(([key, value]) => {
-            const literal = typeof value === "string" ? Exec.lua(value) : String(value);
-            return `${key} = ${literal}`;
-        });
-        return `hl.monitor({ ${fields.join(", ")} })`;
+        return `hl.monitor(${Exec.luaValue(spec)})`;
     }
 
     // Current settings of a monitor as an hl.monitor spec
     function specOf(monitor: var): var {
-        if (monitor.disabled)
-            return { output: monitor.name, disabled: true };
-        // Mirror stated even when empty: hl.monitor merges, so leaving it out wouldn't clear one
+        return monitor.disabled ? { output: monitor.name, disabled: true } : enabledSpec(monitor);
+    }
+
+    // A monitor's settings as a spec that has it on. Mirror stated even when empty: hl.monitor
+    // merges, so leaving it out wouldn't clear one.
+    function enabledSpec(monitor: var): var {
         return { output: monitor.name, mode: monitor.mode, position: `${monitor.x}x${monitor.y}`, scale: monitor.scale, transform: monitor.transform, vrr: monitor.vrr ? 1 : 0, mirror: monitor.mirrorOf };
     }
 
@@ -95,7 +109,7 @@ Singleton {
     // screen that wasn't touched. Their full settings are stated: a new rule for one output
     // with only a position would leave the rest (scale!) to Hyprland's defaults.
     function pinOthers(name: string): string {
-        return enabledMonitors.filter(m => m.name !== name).map(m => luaSpec(specOf(m))).join("\n");
+        return enabledMonitors.filter(m => m.name !== name).map(m => luaSpec(enabledSpec(m))).join("\n");
     }
 
     // hl.monitor merges into the output's existing rule, so live changes state everything
@@ -104,16 +118,7 @@ Singleton {
         const monitor = byName(name);
         if (!monitor)
             return;
-        run(pinOthers(name) + "\n" + luaSpec(Object.assign({
-            output: name,
-            mode: monitor.mode,
-            position: `${monitor.x}x${monitor.y}`,
-            scale: monitor.scale,
-            transform: monitor.transform,
-            vrr: monitor.vrr ? 1 : 0,
-            mirror: monitor.mirrorOf,
-            disabled: false
-        }, changes)));
+        run(pinOthers(name) + "\n" + luaSpec(Object.assign(enabledSpec(monitor), { disabled: false }, changes)));
     }
 
     function setEnabled(name: string, on: bool): void {
@@ -126,7 +131,7 @@ Singleton {
                 return;
             }
             guard();
-            run(pinOthers(name) + "\n" + luaSpec({ output: name, disabled: true }));
+            setOffQuietly(name);
             return;
         }
         // Back on: preferred mode, placed automatically
@@ -340,8 +345,16 @@ Singleton {
     FileView {
         id: savedFile
         path: root.savedPath
+        watchChanges: true
         printErrors: false
-        onLoaded: root.hasSaved = true
-        onLoadFailed: root.hasSaved = false
+        onFileChanged: reload()
+        onLoaded: {
+            root.hasSaved = true;
+            root.savedSpecs = root.parseSaved(text());
+        }
+        onLoadFailed: {
+            root.hasSaved = false;
+            root.savedSpecs = {};
+        }
     }
 }

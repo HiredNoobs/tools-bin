@@ -2,7 +2,6 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 
 // Which workspace ids belong to which monitor, read from Hyprland's workspace rules. The
@@ -58,18 +57,13 @@ Singleton {
         }
     }
 
-    // Ranges change when screens come and go, or the config reloads
+    // Ranges change when screens come and go, or the config reloads: Monitors reads the
+    // monitors again after either
     Connections {
-        target: Hyprland
-        function onRawEvent(event) {
-            if (["monitoradded", "monitoraddedv2", "monitorremoved", "monitorremovedv2", "configreloaded"].includes(event.name))
-                refreshTimer.restart();
-        }
-    }
+        target: Monitors
 
-    Timer {
-        id: refreshTimer
-        interval: 500
-        onTriggered: root.refresh()
+        function onMonitorsChanged(): void {
+            root.refresh();
+        }
     }
 }

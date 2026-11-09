@@ -11,6 +11,7 @@ when the shell does (stdin closes).
 import json
 import os
 import sys
+from collections import namedtuple
 
 import dbus
 import dbus.mainloop.glib
@@ -30,9 +31,12 @@ class Canceled(dbus.DBusException):
     _dbus_error_name = "org.bluez.Error.Canceled"
 
 
+# A request waiting for the shell's answer; `trusts`: whether accepting trusts the device
+Request = namedtuple("Request", "kind device reply error trusts")
+
 bus = None
 loop = None
-# Request id -> (kind, device path, reply, error, whether accepting trusts the device)
+# The requests waiting, by id
 pending = {}
 next_id = 0
 # Answers read so far that don't end in a newline yet
@@ -43,10 +47,13 @@ def send(message):
     print(json.dumps(message), flush=True)
 
 
+def device_props(path):
+    return dbus.Interface(bus.get_object(BLUEZ, path), "org.freedesktop.DBus.Properties")
+
+
 def device_property(path, name, default=None):
     try:
-        props = dbus.Interface(bus.get_object(BLUEZ, path), "org.freedesktop.DBus.Properties")
-        return props.Get("org.bluez.Device1", name)
+        return device_props(path).Get("org.bluez.Device1", name)
     except dbus.DBusException:
         return default
 
@@ -57,8 +64,7 @@ def device_name(path):
 
 def trust(path):
     try:
-        props = dbus.Interface(bus.get_object(BLUEZ, path), "org.freedesktop.DBus.Properties")
-        props.Set("org.bluez.Device1", "Trusted", dbus.Boolean(True))
+        device_props(path).Set("org.bluez.Device1", "Trusted", dbus.Boolean(True))
     except dbus.DBusException:
         pass
 
@@ -67,7 +73,7 @@ def ask(kind, device, reply, error, trusts=True, **extra):
     """Passes a request to the shell; BlueZ gets its answer when the shell replies."""
     global next_id
     next_id += 1
-    pending[next_id] = (kind, device, reply, error, trusts)
+    pending[next_id] = Request(kind, device, reply, error, trusts)
     send({"id": next_id, "type": kind, "device": device_name(device), "path": str(device), **extra})
 
 
@@ -119,8 +125,8 @@ class Agent(dbus.service.Object):
 
     @dbus.service.method("org.bluez.Agent1", in_signature="", out_signature="")
     def Cancel(self):
-        for kind, device, reply, error, trusts in pending.values():
-            error(Canceled("Canceled"))
+        for request in pending.values():
+            request.error(Canceled("Canceled"))
         pending.clear()
         send({"id": 0, "type": "cancel"})
 
@@ -148,22 +154,21 @@ def answer(line):
     request = pending.pop(int(parts[0]), None)
     if request is None:
         return
-    kind, device, reply, error, trusts = request
     value = parts[2].strip() if len(parts) > 2 else ""
     if parts[1] != "accept":
-        error(Rejected("Rejected"))
+        request.error(Rejected("Rejected"))
         return
-    if kind == "passkey" and not (value.isdigit() and int(value) <= 999999):
-        error(Rejected("Not a passkey"))
+    if request.kind == "passkey" and not (value.isdigit() and int(value) <= 999999):
+        request.error(Rejected("Not a passkey"))
         return
-    if kind == "pin":
-        reply(value)
-    elif kind == "passkey":
-        reply(dbus.UInt32(int(value)))
+    if request.kind == "pin":
+        request.reply(value)
+    elif request.kind == "passkey":
+        request.reply(dbus.UInt32(int(value)))
     else:
-        reply()
-    if trusts:
-        trust(device)
+        request.reply()
+    if request.trusts:
+        trust(request.device)
 
 
 def register(*_):

@@ -5,7 +5,9 @@ import Quickshell
 
 // Icons for apps and notifications, from whatever names they come with: a file path, an icon
 // theme name, "image://icon/<name>" (udiskie sends those) or another image URL. "" when none
-// resolves, rather than the placeholder texture.
+// resolves, rather than the placeholder texture. Theme names are looked up in QS_ICON_THEME's
+// icon theme (env.lua's default, then Settings › Appearance's choice in appearance.lua); without
+// one only the basic hicolor set is found.
 Singleton {
     // The first of `names` that resolves (empty ones are skipped)
     function resolve(names: var): string {

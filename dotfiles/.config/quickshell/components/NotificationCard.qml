@@ -56,7 +56,7 @@ Rectangle {
         cursorShape: root.defaultAction ? Qt.PointingHandCursor : Qt.ArrowCursor
         onClicked: {
             if (root.defaultAction)
-                Notifications.invoke(root.notification, root.defaultAction);
+                root.defaultAction.invoke();
         }
     }
 
@@ -146,7 +146,7 @@ Rectangle {
                     PanelButton {
                         required property var modelData
                         label: modelData.text
-                        onClicked: Notifications.invoke(root.notification, modelData)
+                        onClicked: modelData.invoke()
                     }
                 }
             }

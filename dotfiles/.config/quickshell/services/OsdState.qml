@@ -2,9 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Services.Pipewire
-import qs
 
 // The on-screen display for the volume, mic mute and brightness keys (keybinds.lua calls
 // `qs ipc call osd …`, see shell.qml). The change is made here, so volume keeps to Settings ›
@@ -24,7 +22,6 @@ Singleton {
 
     readonly property PwNode sink: Pipewire.defaultAudioSink
     readonly property PwNode source: Pipewire.defaultAudioSource
-    readonly property real maxVolume: ShellSettings.volumeBoost ? 1.5 : 1
     readonly property real step: 0.05
 
     // Brightness has no mute
@@ -35,7 +32,7 @@ Singleton {
         return (kind === "mic" ? source : sink)?.audio?.volume ?? 0;
     }
     // Where the bar fills to: volume can go to 150% with boosting allowed
-    readonly property real full: kind === "volume" ? maxVolume : 1
+    readonly property real full: kind === "volume" ? AudioNodes.maxVolume : 1
     readonly property string icon: {
         if (kind === "brightness")
             return "\u{F00DF}";
@@ -51,10 +48,6 @@ Singleton {
         hideTimer.restart();
     }
 
-    function focusedScreen(): string {
-        return Hyprland.focusedMonitor?.name ?? "";
-    }
-
     // "up", "down" or "mute"; a step up also unmutes. Anything else does nothing
     function volume(direction: string): void {
         const audio = sink?.audio;
@@ -64,17 +57,17 @@ Singleton {
             audio.muted = !audio.muted;
         } else {
             const next = audio.volume + (direction === "up" ? step : -step);
-            audio.volume = Math.max(0, Math.min(maxVolume, Math.round(next * 100) / 100));
+            audio.volume = Math.max(0, Math.min(AudioNodes.maxVolume, Math.round(next * 100) / 100));
             if (direction === "up")
                 audio.muted = false;
         }
-        show("volume", focusedScreen());
+        show("volume", Screens.focusedName());
     }
 
     function mic(): void {
         if (source?.audio)
             source.audio.muted = !source.audio.muted;
-        show("mic", focusedScreen());
+        show("mic", Screens.focusedName());
     }
 
     // Brightness keys held down (keybinds.lua binds the press and the release). Laptop keys
@@ -171,7 +164,7 @@ Singleton {
             const percent = Math.round(level * 100);
             return (direction === "up" ? Math.floor(percent / 5) * 5 + 5 : Math.ceil(percent / 5) * 5 - 5) / 100;
         };
-        const focused = focusedScreen();
+        const focused = Screens.focusedName();
         if (ExternalBrightness.display(focused)) {
             ExternalBrightness.set(focused, next(ExternalBrightness.level(focused)));
             brightnessScreen = focused;
@@ -186,7 +179,7 @@ Singleton {
         while (target > Brightness.minFraction && target < 1 && Math.round(target * Brightness.maxBrightness) === Brightness.brightness)
             target = next(target);
         Brightness.set(target);
-        brightnessScreen = Quickshell.screens.find(s => Monitors.isBuiltIn(s.name))?.name ?? focusedScreen();
+        brightnessScreen = Quickshell.screens.find(s => Monitors.isBuiltIn(s.name))?.name ?? Screens.focusedName();
         show("brightness", brightnessScreen);
     }
 

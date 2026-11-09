@@ -14,7 +14,7 @@ Singleton {
     property var packages: []
     // checkupdates is installed
     property bool available: false
-    property bool checking: false
+    readonly property bool checking: checker.running
     // When the last check finished, or null; whether it failed (e.g. offline)
     property var lastChecked: null
     property bool failed: false
@@ -59,15 +59,10 @@ Singleton {
     Process {
         id: checker
         command: ["sh", "-c", "checkupdates; echo \"exit $?\""]
-        onRunningChanged: {
-            if (running)
-                root.checking = true;
-        }
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = text.trim().split("\n");
                 const code = Number(lines.pop().replace("exit ", ""));
-                root.checking = false;
                 root.lastChecked = new Date();
                 root.failed = code !== 0 && code !== 2;
                 if (code === 2) {

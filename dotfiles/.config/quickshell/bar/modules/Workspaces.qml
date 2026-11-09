@@ -8,7 +8,7 @@ import qs.services
 // This monitor's workspaces: each monitor has its own 1-10 (see WorkspaceRanges). 1-5 are
 // always shown, 6-10 when they exist. Workspaces from another monitor's range sitting here
 // (e.g. after unplugging that screen) and named ones like games follow after a divider.
-// Occupied workspaces are pills holding one icon per app; empty ones are dots.
+// Workspaces with app icons are pills holding one icon per app; the rest are dots.
 Row {
     id: root
 
@@ -58,11 +58,6 @@ Row {
         return apps;
     }
 
-    // By id (Exec.workspace): a named one by its name, so it can't be taken for a relative move
-    function focusWorkspace(id: int): void {
-        Hyprland.dispatch(`hl.dsp.focus({ workspace = ${Exec.workspace(id)} })`);
-    }
-
     leftPadding: 5
     rightPadding: 5
     spacing: 4
@@ -77,18 +72,19 @@ Row {
             id: entry
 
             required property string modelData
-            readonly property var shown: root.entries.find(e => e.name === modelData) ?? { name: modelData, workspace: null }
+            // Its entry, blank while the row is being removed
+            readonly property var shown: root.entries.find(e => e.name === modelData) ?? { workspace: null }
             readonly property HyprlandWorkspace workspace: shown.workspace
             readonly property bool active: root.monitor?.activeWorkspace?.name === modelData
             readonly property var apps: root.appsIn(workspace)
-            readonly property bool occupied: apps.length > 0
+            readonly property bool hasIcons: apps.length > 0
             // Has windows, but none with an icon: shown as a dot that isn't the "empty" grey
             readonly property bool hasWindows: (workspace?.toplevels.values.length ?? 0) > 0
 
             // Room for the divider before workspaces from another monitor's range
             readonly property int inset: shown.dividerBefore ? 12 : 0
 
-            width: inset + (occupied ? pill.width : dot.width)
+            width: inset + (hasIcons ? pill.width : dot.width)
             height: root.height
 
             Rectangle {
@@ -100,13 +96,22 @@ Row {
                 color: Theme.subtext
             }
 
+            // Switches to the workspace: a click on the dot, or on the pill outside its icons
+            // (each icon focuses its own window)
+            MouseArea {
+                id: mouse
+                anchors.fill: entry.hasIcons ? pill : dot
+                hoverEnabled: true
+                onClicked: Windows.goToWorkspace(entry.workspace?.id ?? Number(entry.modelData))
+            }
+
             // No icons to show: accent when active, faded accent when it has windows,
             // muted grey when empty; a little brighter on hover
             Text {
                 id: dot
                 x: entry.inset
 
-                visible: !entry.occupied
+                visible: !entry.hasIcons
                 anchors.verticalCenter: parent.verticalCenter
                 leftPadding: 5
                 rightPadding: 5
@@ -117,46 +122,31 @@ Row {
                     if (entry.active)
                         return Theme.accent;
                     if (entry.hasWindows)
-                        return Qt.alpha(Theme.accent, dotMouse.containsMouse ? 0.6 : 0.4);
-                    return Qt.alpha(Theme.text, dotMouse.containsMouse ? 0.45 : 0.25);
+                        return Qt.alpha(Theme.accent, mouse.containsMouse ? 0.6 : 0.4);
+                    return Qt.alpha(Theme.text, mouse.containsMouse ? 0.45 : 0.25);
                 }
 
                 Behavior on color {
                     ColorAnimation { duration: 200 }
                 }
-
-                MouseArea {
-                    id: dotMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: root.focusWorkspace(entry.workspace?.id ?? Number(entry.modelData))
-                }
             }
 
-            // Occupied workspace: pill of app icons, accent-tinted and outlined when active
+            // Pill of app icons, accent-tinted and outlined when active
             Rectangle {
                 id: pill
                 x: entry.inset
 
-                visible: entry.occupied
+                visible: entry.hasIcons
                 anchors.verticalCenter: parent.verticalCenter
                 width: icons.implicitWidth + 16
                 height: 24
                 radius: height / 2
-                color: entry.active ? Qt.alpha(Theme.accent, 0.25) : pillMouse.containsMouse ? Theme.surfaceHover : Theme.surface
+                color: entry.active ? Qt.alpha(Theme.accent, 0.25) : mouse.containsMouse ? Theme.surfaceHover : Theme.surface
                 border.width: entry.active ? 1.5 : 0
                 border.color: Theme.accent
 
                 Behavior on color {
                     ColorAnimation { duration: 200 }
-                }
-
-                // Clicking the pill outside an icon switches to the workspace
-                MouseArea {
-                    id: pillMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: root.focusWorkspace(entry.workspace?.id ?? Number(entry.modelData))
                 }
 
                 Row {

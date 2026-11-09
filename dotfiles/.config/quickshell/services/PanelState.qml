@@ -33,31 +33,34 @@ Singleton {
         open = Object.assign({}, open, { [section]: keys });
     }
 
-    // Forget open sections whose key isn't in `present` (or, with `byPrefix`, doesn't start
-    // with "<one of present>/")
-    function prune(section: string, present: var, byPrefix: var): void {
+    // Forget the open sections in `section` for which `keep(key)` is false
+    function pruneWhere(section: string, keep: var): void {
         const keys = open[section];
         if (!keys)
             return;
         const kept = {};
         for (const key of Object.keys(keys)) {
-            if (byPrefix ? present.some(prefix => key.startsWith(prefix + "/")) : present.includes(key))
+            if (keep(key))
                 kept[key] = true;
         }
         if (Object.keys(kept).length !== Object.keys(keys).length)
             open = Object.assign({}, open, { [section]: kept });
     }
 
+    // Forget open sections whose key isn't in `present`
+    function prune(section: string, present: var): void {
+        pruneWhere(section, key => present.includes(key));
+    }
+
     // Forget the open sections in `section` whose key starts with `prefix` but isn't in
     // `present` (e.g. the settings window's saved connections, "network:<uuid>"); other keys
     // there are left alone. An empty `present` forgets them all.
     function pruneByPrefix(section: string, prefix: string, present: var): void {
-        const keys = Object.keys(open[section] ?? {});
-        prune(section, keys.filter(key => !key.startsWith(prefix) || present.includes(key)));
+        pruneWhere(section, key => !key.startsWith(prefix) || present.includes(key));
     }
 
-    // Pruned as they change, even while the panels are closed (monitors, modes and notes are pruned
-    // by their panels, the only place they change from or matter)
+    // Pruned as they change, even while the panels are closed (monitors, modes and notes are
+    // pruned by their panels, the only place they change from or matter)
 
     // Apps with more than one stream, the only ones that have a list to open
     readonly property var audioGroups: {
@@ -78,7 +81,8 @@ Singleton {
     readonly property var trayApps: SystemTray.items.values.map(item => item.id)
     onTrayAppsChanged: {
         prune("trayApps", trayApps);
-        prune("trayMenus", trayApps, true);
+        // A menu's key starts with its app's id: "<app id>/<entry>/…"
+        pruneWhere("trayMenus", key => trayApps.some(app => key.startsWith(app + "/")));
     }
 
     readonly property var lockedPartitions: [].concat(...Drives.drives.map(drive => drive.partitions)).filter(p => p.locked).map(p => p.cryptPath)

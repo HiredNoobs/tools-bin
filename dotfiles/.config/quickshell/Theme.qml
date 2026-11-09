@@ -19,6 +19,11 @@ Singleton {
     readonly property color surfaceHover: Qt.alpha(accent, 0.2)
     readonly property color subtext: Qt.alpha(text, 0.6)
 
+    // Icons shared by a bar module, its panel and its control centre tab
+    readonly property string appsIcon: "\u{F003B}"
+    readonly property string drivesIcon: "\u{F02CA}"
+    readonly property string displayIcon: "\u{F0379}"
+
     // Wifi signal icons, weakest to strongest
     readonly property var wifiIcons: ["\u{F092F}", "\u{F091F}", "\u{F0922}", "\u{F0925}", "\u{F0928}"]
 
@@ -30,6 +35,8 @@ Singleton {
     readonly property int fontSize: 15
     readonly property int panelFontSize: 14
     readonly property int barHeight: 34
+    // Between the top of the screen and the bar
+    readonly property int barTopMargin: 7
     // Layout switches, set in the settings window (see ShellSettings)
     readonly property bool controlCentre: ShellSettings.controlCentre
     // Attaching to the bar: a master switch, then each kind of drop-down. Detached, panels

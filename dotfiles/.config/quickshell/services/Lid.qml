@@ -23,20 +23,17 @@ Singleton {
     property var laptopSpec: null
     // A config reload is being read back (see check)
     property bool reloaded: false
-    // At start with a saved laptop screen: false until the lid's state has been read, then
-    // whether it opened while no shell was running
-    property bool lidKnown: true
-    property bool openedMeanwhile: false
+    // At start with a saved laptop screen, whether the lid opened while no shell was running:
+    // "reading" until its state is known, then "opened" until that's dealt with ("" otherwise)
+    property string lidAtStart: ""
 
     readonly property bool docked: Monitors.enabledMonitors.some(m => !Monitors.isBuiltIn(m.name))
 
     function closed(): void {
         const laptop = Monitors.enabledMonitors.find(m => Monitors.isBuiltIn(m.name));
         if (docked && ShellSettings.lidDocked === "screen-off") {
-            if (laptop) {
-                setLaptopSpec(Monitors.specOf(laptop));
-                Monitors.setOffQuietly(laptop.name);
-            }
+            if (laptop)
+                turnOff(laptop);
             return;
         }
         act(docked ? ShellSettings.lidDocked : ShellSettings.lidAction);
@@ -57,6 +54,12 @@ Singleton {
             Exec.lock();
     }
 
+    // Turns the laptop screen off for the lid, keeping its settings to turn it back on with
+    function turnOff(laptop: var): void {
+        setLaptopSpec(Monitors.specOf(laptop));
+        Monitors.setOffQuietly(laptop.name);
+    }
+
     function setLaptopSpec(spec: var): void {
         laptopSpec = spec;
         savedSpec.save(spec);
@@ -67,10 +70,10 @@ Singleton {
     // as if the lid had closed undocked; or a config reload turned it on behind the lid, so
     // it's turned off again. Waits for the monitors (and at start, the lid) to be known.
     function check(): void {
-        if (!lidKnown || !laptopSpec || Monitors.monitors.length === 0)
+        if (lidAtStart === "reading" || !laptopSpec || Monitors.monitors.length === 0)
             return;
-        if (openedMeanwhile) {
-            openedMeanwhile = false;
+        if (lidAtStart === "opened") {
+            lidAtStart = "";
             opened();
             return;
         }
@@ -80,10 +83,8 @@ Singleton {
             return;
         }
         const laptop = Monitors.byName(laptopSpec.output);
-        if (reloaded && laptop && !laptop.disabled) {
-            setLaptopSpec(Monitors.specOf(laptop));
-            Monitors.setOffQuietly(laptop.name);
-        }
+        if (reloaded && laptop && !laptop.disabled)
+            turnOff(laptop);
         reloaded = false;
     }
 
@@ -113,7 +114,7 @@ Singleton {
             root.laptopSpec = stored;
             // It may have opened while no shell was running
             if (root.laptopSpec) {
-                root.lidKnown = false;
+                root.lidAtStart = "reading";
                 lidState.running = true;
             }
         }
@@ -124,8 +125,7 @@ Singleton {
         command: ["sh", "-c", "cat /proc/acpi/button/lid/*/state"]
         stdout: StdioCollector {
             onStreamFinished: {
-                root.openedMeanwhile = /\bopen\b/.test(text);
-                root.lidKnown = true;
+                root.lidAtStart = /\bopen\b/.test(text) ? "opened" : "";
                 root.check();
             }
         }

@@ -1,13 +1,14 @@
 import QtQuick
-import qs
 import qs.components
 
 // A setting picked from a list that slides open under its row: a SettingRow with a
-// PickerButton naming the current choice, then the list (a DropdownList), with a search box
-// above it when `searchable` (the owner filters `items` by `query`). Open or not is the list's
-// own: with `stateKey`, kept in PanelState's "settings" section, so it comes back after the
-// shell restarts itself (the settings window closes them when it closes). Anything put inside
-// shows under the list while it's open (e.g. a note that it's empty).
+// PickerButton naming the current choice, and the list (a DropdownList) below it. With
+// `searchable`, a search box shows above the list and the owner filters `items` by `query`.
+// Anything put inside shows under the list while it's open (e.g. a note that it's empty).
+//
+// With a `stateKey`, whether it's open is kept in PanelState's "settings" section as
+// "picker:<stateKey>", so it survives the shell restarting itself; the settings window closes
+// every picker when it closes.
 Column {
     id: root
 
@@ -80,7 +81,7 @@ Column {
             width: parent.width
             items: root.items
             stateSection: root.stateKey !== "" ? "settings" : ""
-            stateKey: root.stateKey
+            stateKey: `picker:${root.stateKey}`
             closeOnChoose: root.closeOnChoose
             onChosen: item => root.chosen(item)
         }

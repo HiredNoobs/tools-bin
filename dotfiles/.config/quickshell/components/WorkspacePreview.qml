@@ -20,35 +20,41 @@ Rectangle {
     property HyprlandMonitor monitor: null
     property bool current: false
     property bool selected: false
-    property bool highlighted: false
     // Windows not matching this (title or app, case-insensitive) are dimmed
     property string filter: ""
     // Outlined, e.g. the overview's selected search match
     property HyprlandToplevel selectedWindow: null
     // Capture live frames; off when the overlay isn't showing
     property bool live: true
-    // While a window is dragged over this workspace: the pointer in window (scene) coordinates.
-    // dropWindow/dropSide say which window it would land next to and on which side ("l"/"r", or
-    // "t"/"b" for a window taller than wide, as dwindle splits along the longer side), or, for a
-    // window already on this workspace, which window it would swap with ("swap")
-    property bool dragOver: false
+    // A window being dragged (anywhere), and the pointer in window (scene) coordinates. While
+    // it's over this workspace, dragOver is true, and dropWindow/dropSide say which window it would
+    // land next to and on which side ("l"/"r", or "t"/"b" for a window taller than wide, as
+    // dwindle splits along the longer side), or, for a window already on this workspace, which
+    // window it would swap with ("swap")
+    property HyprlandToplevel draggedWindow: null
     property point dragPoint
-    property HyprlandToplevel dragged: null
+    readonly property bool dragOver: {
+        if (!draggedWindow)
+            return false;
+        const local = mapFromItem(null, dragPoint.x, dragPoint.y);
+        return local.x >= 0 && local.y >= 0 && local.x <= width && local.y <= height;
+    }
     readonly property var dropHint: {
         if (!dragOver)
             return null;
         const local = mapFromItem(null, dragPoint.x, dragPoint.y);
         const inside = r => local.x >= r.x && local.x <= r.x + r.width && local.y >= r.y && local.y <= r.y + r.height;
+        const windows = workspace?.toplevels.values ?? [];
 
         // Already on this workspace: swap with the window under the pointer, if it's another one
-        if (dragged && (workspace?.toplevels.values ?? []).includes(dragged)) {
-            const other = (workspace?.toplevels.values ?? []).find(t => t !== dragged && !t.lastIpcObject.floating && inside(windowRect(t)));
+        if (windows.includes(draggedWindow)) {
+            const other = windows.find(t => t !== draggedWindow && !t.lastIpcObject.floating && inside(windowRect(t)));
             return other ? { toplevel: other, rect: windowRect(other), side: "swap" } : null;
         }
 
         let best = null;
-        for (const t of workspace?.toplevels.values ?? []) {
-            if (t === dragged || t.lastIpcObject.floating)
+        for (const t of windows) {
+            if (t === draggedWindow || t.lastIpcObject.floating)
                 continue;
             const r = windowRect(t);
             // The window under the pointer, else the nearest one
@@ -85,14 +91,6 @@ Rectangle {
     readonly property real monitorHeight: monitor ? monitor.height / monitor.scale : 1080
     readonly property real scaleFactor: width / monitorWidth
 
-    function matches(toplevel: HyprlandToplevel): bool {
-        if (filter === "")
-            return true;
-        const ipc = toplevel.lastIpcObject;
-        const text = filter.toLowerCase();
-        return [toplevel.title, ipc.class, ipc.initialClass].some(part => (part ?? "").toLowerCase().includes(text));
-    }
-
     implicitWidth: 260
     implicitHeight: width * monitorHeight / monitorWidth
     radius: 8
@@ -123,9 +121,7 @@ Rectangle {
             id: windowItem
 
             required property HyprlandToplevel modelData
-            readonly property var ipc: modelData.lastIpcObject
-            readonly property bool matching: root.matches(modelData)
-
+            readonly property bool matching: root.filter === "" || Windows.matches(modelData, root.filter.toLowerCase())
             readonly property rect area: root.windowRect(modelData)
 
             x: area.x
@@ -162,7 +158,8 @@ Rectangle {
 
                 property point pressedAt
                 property bool dragging: false
-                property bool dragged: false
+                // Whether the press that just ended was a drag, so its click is ignored
+                property bool wasDragged: false
 
                 anchors.fill: parent
                 cursorShape: dragging ? Qt.ClosedHandCursor : Qt.PointingHandCursor
@@ -171,7 +168,7 @@ Rectangle {
                 onPressed: event => {
                     pressedAt = Qt.point(event.x, event.y);
                     dragging = false;
-                    dragged = false;
+                    wasDragged = false;
                 }
                 onPositionChanged: event => {
                     if (!dragging && Math.hypot(event.x - pressedAt.x, event.y - pressedAt.y) > 8)
@@ -182,11 +179,11 @@ Rectangle {
                 onReleased: event => {
                     if (dragging)
                         root.windowDropped(windowItem.modelData, mapToItem(null, event.x, event.y));
-                    dragged = dragging;
+                    wasDragged = dragging;
                     dragging = false;
                 }
                 onClicked: {
-                    if (!dragged)
+                    if (!wasDragged)
                         root.windowClicked(windowItem.modelData);
                 }
             }
@@ -245,7 +242,7 @@ Rectangle {
         anchors.fill: parent
         radius: parent.radius
         color: "transparent"
-        border.width: root.selected || root.highlighted ? 2 : root.current ? 1 : 0
-        border.color: root.selected || root.highlighted ? Theme.accent : Theme.subtext
+        border.width: root.selected || root.dragOver ? 2 : root.current ? 1 : 0
+        border.color: root.selected || root.dragOver ? Theme.accent : Theme.subtext
     }
 }

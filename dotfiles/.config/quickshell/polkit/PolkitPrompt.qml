@@ -6,11 +6,11 @@ import qs
 import qs.components
 import qs.services
 
-// The authentication agent, in place of hyprpolkitagent: when an app asks for an admin action
-// (pkexec, NetworkManager, udisks, …) a card over the focused screen asks for the password.
-// Enter (or Authenticate) answers, Esc (or Cancel, or a click outside) declines; a wrong
-// password shakes the card and asks again. It says whose password it wants; when several
-// accounts could answer (e.g. more than one admin), a button switches between them.
+// The authentication agent: when an app asks for an admin action (pkexec, NetworkManager, udisks,
+// …) a card over the focused screen asks for the password. Enter (or Authenticate) answers, Esc (or
+// Cancel, or a click outside) declines; a wrong password shakes the card and asks again. It says
+// whose password it wants; when several accounts could answer (e.g. more than one admin), a button
+// switches between them.
 Scope {
     id: root
 
@@ -68,11 +68,7 @@ Scope {
     function nextIdentity(): void {
         if (!flow || identityCount < 2)
             return;
-        let index = 0;
-        for (let i = 0; i < identityCount; i++) {
-            if (flow.identities[i] === flow.selectedIdentity)
-                index = i;
-        }
+        const index = Array.prototype.indexOf.call(flow.identities, flow.selectedIdentity);
         error = "";
         flow.selectedIdentity = flow.identities[(index + 1) % identityCount];
     }
@@ -166,11 +162,10 @@ Scope {
                     }
                 }
 
-                // From the app asking (pkexec puts the program's path in it): plain text
+                // From the app asking (pkexec puts the program's path in it)
                 PanelText {
                     width: parent.width
                     text: root.flow?.message ?? ""
-                    textFormat: Text.PlainText
                     wrapMode: Text.WordWrap
                 }
 
@@ -187,7 +182,6 @@ Scope {
                         anchors.rightMargin: 8
                         anchors.verticalCenter: parent.verticalCenter
                         text: `\u{F0004}  Password for ${root.identityName}`
-                        textFormat: Text.PlainText
                         elide: Text.ElideRight
                     }
 
@@ -224,7 +218,6 @@ Scope {
                     width: parent.width
                     visible: text !== ""
                     text: root.error !== "" ? root.error : root.flow?.supplementaryMessage ?? ""
-                    textFormat: Text.PlainText
                     color: root.error !== "" || root.flow?.supplementaryIsError ? Theme.critical : Theme.subtext
                     wrapMode: Text.WordWrap
                 }

@@ -14,9 +14,8 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/hypr"
-    readonly property string defaultPath: `${configDir}/hypridle.conf`
-    readonly property string localPath: `${configDir}/hypridle.local.conf`
+    readonly property string defaultPath: `${Exec.configDir}/hypr/hypridle.conf`
+    readonly property string localPath: `${Exec.configDir}/hypr/hypridle.local.conf`
 
     readonly property var kinds: ["lock", "screen", "suspend"]
     // { lock: { battery, ac }, screen: {…}, suspend: {…} }
@@ -27,7 +26,7 @@ Singleton {
     property string generalBlock: ""
     property string localGeneralBlock: ""
     property bool hasLocal: false
-    property bool loaded: false
+    property bool defaultLoaded: false
     property bool localLoaded: false
 
     function get(kind: string, power: string): int {
@@ -39,14 +38,14 @@ Singleton {
     }
 
     function set(kind: string, power: string, seconds: int): void {
-        const values = JSON.parse(JSON.stringify(root.values));
+        const values = Object.assign({}, root.values);
         values[kind] = Object.assign({}, values[kind], { [power]: seconds });
         root.values = values;
         apply();
     }
 
     function reset(kind: string): void {
-        const values = JSON.parse(JSON.stringify(root.values));
+        const values = Object.assign({}, root.values);
         values[kind] = Object.assign({}, defaults[kind]);
         root.values = values;
         apply();
@@ -61,7 +60,7 @@ Singleton {
         hasLocal = custom;
         if (custom) {
             const text = generate();
-            restart.enqueue({
+            hypridle.enqueue({
                 command: ["sh", "-c", `pkill -x hypridle; hyprctl dispatch "$1"`, "sh", `hl.dsp.exec_cmd(${Exec.lua("hypridle -c " + Exec.quote(localPath))})`],
                 started: () => {
                     localFile.setText(text);
@@ -69,14 +68,14 @@ Singleton {
                 }
             });
         } else {
-            restart.enqueue({ command: ["sh", "-c", `rm -f "$1"; pkill -x hypridle; hyprctl dispatch 'hl.dsp.exec_cmd("hypridle")'`, "sh", localPath] });
+            hypridle.enqueue({ command: ["sh", "-c", `rm -f "$1"; pkill -x hypridle; hyprctl dispatch 'hl.dsp.exec_cmd("hypridle")'`, "sh", localPath] });
         }
     }
 
     // At start, once both files are read: a local file with an older general block is written
     // again (its timeouts unchanged)
     function checkGeneral(): void {
-        if (loaded && localLoaded && hasLocal && generalBlock !== "" && localGeneralBlock !== generalBlock)
+        if (defaultLoaded && localLoaded && hasLocal && generalBlock !== "" && localGeneralBlock !== generalBlock)
             apply();
     }
 
@@ -145,7 +144,7 @@ Singleton {
             root.generalBlock = root.generalOf(text());
             if (!root.hasLocal)
                 root.values = root.defaults;
-            root.loaded = true;
+            root.defaultLoaded = true;
             root.checkGeneral();
         }
     }
@@ -171,8 +170,9 @@ Singleton {
         }
     }
 
+    // hypridle's restarts, newest change wins
     ProcessQueue {
-        id: restart
+        id: hypridle
         latestOnly: true
     }
 }

@@ -5,8 +5,8 @@ import Quickshell.Services.Pam
 import Quickshell.Wayland
 import qs
 
-// The lockscreen, in place of hyprlock: a session lock with one surface per screen (see
-// LockContent), and the password checked through PAM (the `login` stack, as hyprlock used).
+// The lockscreen: a session lock with one surface per screen (see LockContent), and the
+// password checked through PAM (the `login` stack, as the fallback hyprlock.conf uses).
 // The password typed is shared, so any screen can take it. `preview()` shows the same thing in
 // an ordinary window, for trying it out without locking (unlocking there closes it; its power
 // buttons do nothing).

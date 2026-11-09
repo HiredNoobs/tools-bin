@@ -5,7 +5,7 @@ import qs
 import qs.components
 import qs.services
 
-// Opened from the speaker or mic icon: volumes, device choice and per-app volume
+// Opened from the speaker icon: volumes, device choice and per-app volume
 Column {
     id: root
 
@@ -14,13 +14,13 @@ Column {
     readonly property var nodes: Pipewire.nodes.values
     readonly property var outputs: nodes.filter(n => n.type === PwNodeType.AudioSink)
     readonly property var inputs: nodes.filter(n => n.type === PwNodeType.AudioSource)
-    readonly property var apps: nodes.filter(n => n.type === PwNodeType.AudioOutStream)
+    readonly property var streams: nodes.filter(n => n.type === PwNodeType.AudioOutStream)
 
     // App streams grouped by app, in order of appearance: [{ name, streams }]. Each Firefox tab
     // (and the like) is its own stream
     readonly property var appGroups: {
         const groups = [];
-        for (const stream of apps) {
+        for (const stream of streams) {
             const name = AudioNodes.appName(stream);
             const group = groups.find(g => g.name === name);
             if (group)
@@ -30,10 +30,6 @@ Column {
         }
         return groups;
     }
-    // What a stream is playing, e.g. a browser tab's title
-    function streamTitle(stream: PwNode): string {
-        return StreamTitles.title(stream);
-    }
 
     width: 340
     spacing: 10
@@ -42,7 +38,7 @@ Column {
 
     // Needed for the nodes' audio properties to be populated
     PwObjectTracker {
-        objects: [...root.outputs, ...root.inputs, ...root.apps]
+        objects: [...root.outputs, ...root.inputs, ...root.streams]
     }
 
     PanelSection {
@@ -51,8 +47,6 @@ Column {
 
     VolumeRow {
         node: Pipewire.defaultAudioSink
-        icon: "\u{F028}"
-        mutedIcon: "\u{EEE8}"
         devices: root.outputs
         devicesKey: "output"
         hiddenDevices: AudioCards.hiddenOutputs
@@ -73,7 +67,7 @@ Column {
     }
 
     PanelSection {
-        visible: root.apps.length > 0
+        visible: root.streams.length > 0
         text: "Apps"
     }
 
@@ -102,15 +96,15 @@ Column {
         icon: "\u{F013}"
         label: "Sound settings"
         onClicked: {
-            Exec.run("qs ipc call settings open sound");
+            Settings.open("sound");
             root.closeRequested();
         }
     }
 
-    // An app's volume. With one stream, a row for it (named after what it plays, if anything);
-    // with more, a row for the whole app that can expand to show each stream. PipeWire has no
-    // per-app volume, so the app's row shows its loudest stream and scales them all together,
-    // keeping their balance, and mutes or unmutes them all.
+    // An app's volume: a row named after the app, with what its stream plays (if anything) or,
+    // with several streams, how many, and a chevron to show each one. PipeWire has no per-app
+    // volume, so the row shows the loudest stream and scales them all together, keeping their
+    // balance, and mutes or unmutes them all.
     component AppVolume: Column {
         id: appVolume
 
@@ -148,23 +142,11 @@ Column {
         spacing: 8
 
         VolumeRow {
-            visible: !appVolume.grouped
-            node: appVolume.streams[0] ?? null
-            icon: "\u{F028}"
-            mutedIcon: "\u{EEE8}"
             label: appVolume.name
-            sublabel: appVolume.streams[0] ? root.streamTitle(appVolume.streams[0]) : ""
-        }
-
-        VolumeRow {
-            visible: appVolume.grouped
-            icon: "\u{F028}"
-            mutedIcon: "\u{EEE8}"
-            label: appVolume.name
-            sublabel: `${appVolume.streams.length} streams`
+            sublabel: appVolume.grouped ? `${appVolume.streams.length} streams` : StreamTitles.title(appVolume.streams[0] ?? null)
             volume: appVolume.volume
             muted: appVolume.muted
-            expandable: true
+            expandable: appVolume.grouped
             expanded: appVolume.expanded
             onVolumeSet: value => appVolume.setVolume(value)
             onMuteToggled: appVolume.setMuted(!appVolume.muted)
@@ -188,24 +170,23 @@ Column {
                     required property int index
                     width: parent.width
                     node: modelData
-                    icon: "\u{F028}"
-                    mutedIcon: "\u{EEE8}"
-                    label: root.streamTitle(modelData) || `Stream ${index + 1}`
+                    label: StreamTitles.title(modelData) || `Stream ${index + 1}`
                 }
             }
         }
     }
 
     // Mute button, slider, percentage and (with `devices`) a drop-down of devices to switch to,
-    // with an optional name (and dim detail) above. Without a `node`, it shows `volume` and
-    // `muted` as given and emits volumeSet / muteToggled for the owner to apply; with
-    // `expandable`, its chevron emits expandToggled instead of opening a device list.
+    // with an optional name (and dim detail) above. With a `node` it shows and sets that node's
+    // volume; without one, it shows `volume` and `muted` as given, and the owner applies
+    // volumeSet and muteToggled. With `expandable`, its chevron emits expandToggled instead of
+    // opening a device list.
     component VolumeRow: Column {
         id: volumeRow
 
         property PwNode node: null
-        property string icon
-        property string mutedIcon
+        property string icon: "\u{F028}"
+        property string mutedIcon: "\u{EEE8}"
         property string label: ""
         property string sublabel: ""
         property var devices: null
@@ -242,6 +223,15 @@ Column {
         width: root.width
         spacing: 4
 
+        onVolumeSet: value => {
+            if (node?.audio)
+                node.audio.volume = value;
+        }
+        onMuteToggled: {
+            if (node?.audio)
+                node.audio.muted = !muted;
+        }
+
         Row {
             visible: volumeRow.label !== ""
             width: parent.width
@@ -274,12 +264,7 @@ Column {
                 width: 36
                 icon: volumeRow.muted ? volumeRow.mutedIcon : volumeRow.icon
                 highlighted: volumeRow.muted
-                onClicked: {
-                    if (volumeRow.node?.audio)
-                        volumeRow.node.audio.muted = !volumeRow.muted;
-                    else if (!volumeRow.node)
-                        volumeRow.muteToggled();
-                }
+                onClicked: volumeRow.muteToggled()
             }
 
             Slider {
@@ -288,12 +273,7 @@ Column {
                 width: parent.width - 36 - 38 - 20 - volumeRow.dropdownWidth
                 to: AudioNodes.maxVolume
                 value: volumeRow.volume
-                onMoved: value => {
-                    if (volumeRow.node?.audio)
-                        volumeRow.node.audio.volume = value;
-                    else if (!volumeRow.node)
-                        volumeRow.volumeSet(value);
-                }
+                onMoved: value => volumeRow.volumeSet(value)
 
                 // 100%, when the slider goes beyond it: above is boosted and may distort
                 Rectangle {

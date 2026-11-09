@@ -49,23 +49,6 @@ Column {
 
             width: root.width
 
-            function loadSubmenu(): void {
-                if (expanded) {
-                    submenu.setSource(Qt.resolvedUrl("TrayMenuLevel.qml"), {
-                        menu: modelData,
-                        stateKey: stateKey,
-                        indent: root.indent + 16,
-                        afterTrigger: root.afterTrigger
-                    });
-                } else {
-                    submenu.source = "";
-                }
-            }
-
-            onExpandedChanged: loadSubmenu()
-            // Open already when created (remembered from earlier)
-            Component.onCompleted: loadSubmenu()
-
             Rectangle {
                 visible: entry.modelData.isSeparator
                 width: parent.width
@@ -87,8 +70,7 @@ Column {
                 icon: root.stateIcon(entry.modelData)
                 label: root.cleanLabel(entry.modelData.text)
                 selected: entry.expanded
-                clickable: entry.modelData.enabled
-                opacity: entry.modelData.enabled ? 1 : 0.4
+                enabled: entry.modelData.enabled
                 onClicked: {
                     if (entry.modelData.hasChildren) {
                         PanelState.toggle("trayMenus", entry.stateKey);
@@ -104,11 +86,19 @@ Column {
                 }
             }
 
-            // Hidden when collapsed: an unloaded Loader keeps its old height
+            // The submenu: this file again, one level in. setSource keeps the source and its
+            // properties while the Loader is inactive, and loads them each time it's expanded.
+            // Hidden when collapsed: an unloaded Loader keeps its old height.
             Loader {
-                id: submenu
+                active: entry.expanded
                 visible: entry.expanded
                 width: parent.width
+                Component.onCompleted: setSource(Qt.resolvedUrl("TrayMenuLevel.qml"), {
+                    menu: entry.modelData,
+                    stateKey: entry.stateKey,
+                    indent: root.indent + 16,
+                    afterTrigger: root.afterTrigger
+                })
             }
         }
     }

@@ -85,7 +85,8 @@ Column {
                 width: parent.width - (art.visible ? art.width + parent.spacing : 0)
                 spacing: 2
 
-                // Title, artist and album wrap rather than cut off, so they can be read in full here
+                // Title, artist and album wrap rather than cut off, so they can be read in full
+                // here
                 PanelText {
                     width: parent.width
                     text: root.player?.trackTitle || root.player?.identity || ""
@@ -126,10 +127,7 @@ Column {
             enabled: root.player?.canSeek ?? false
             moveOnRelease: true
             scrollStep: 5
-            onMoved: value => {
-                if (root.player?.canSeek)
-                    root.player.position = value;
-            }
+            onMoved: value => root.player.position = value
         }
 
         Item {
@@ -161,11 +159,8 @@ Column {
         PanelButton {
             anchors.verticalCenter: parent.verticalCenter
             icon: "\u{F04AE}"
-            opacity: root.player?.canGoPrevious ? 1 : 0.4
-            onClicked: {
-                if (root.player?.canGoPrevious)
-                    root.player.previous();
-            }
+            enabled: root.player?.canGoPrevious ?? false
+            onClicked: root.player.previous()
         }
 
         PanelButton {
@@ -183,11 +178,8 @@ Column {
         PanelButton {
             anchors.verticalCenter: parent.verticalCenter
             icon: "\u{F04AD}"
-            opacity: root.player?.canGoNext ? 1 : 0.4
-            onClicked: {
-                if (root.player?.canGoNext)
-                    root.player.next();
-            }
+            enabled: root.player?.canGoNext ?? false
+            onClicked: root.player.next()
         }
     }
 

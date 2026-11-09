@@ -10,7 +10,8 @@ Column {
 
     signal closeRequested
 
-    // Close when the last drive is removed (off inside the control centre, which switches tab instead)
+    // Close when the last drive is removed (off inside the control centre, which switches tab
+    // instead)
     property bool closeWhenEmpty: true
 
     readonly property int driveCount: Drives.drives.length
@@ -41,7 +42,8 @@ Column {
             id: driveBlock
 
             required property string modelData
-            readonly property var drive: Drives.drives.find(d => d.path === modelData) ?? { path: modelData, model: "", size: "", partitions: [] }
+            // Its drive, blank while the row is being removed
+            readonly property var drive: Drives.drives.find(d => d.path === modelData) ?? { model: "", size: "", partitions: [] }
             readonly property string error: Drives.errors[modelData] ?? ""
 
             width: root.width
@@ -51,7 +53,7 @@ Column {
             ListRow {
                 width: parent.width
                 clickable: false
-                icon: "\u{F02CA}"
+                icon: Theme.drivesIcon
                 label: driveBlock.drive.model
                 sublabel: driveBlock.drive.size
 
@@ -73,7 +75,9 @@ Column {
                     id: partitionBlock
 
                     required property string modelData
-                    readonly property var partition: driveBlock.drive.partitions.find(p => (p.cryptPath || p.path) === modelData) ?? { path: modelData, label: "", size: "", fstype: "", mountpoint: "", encryption: "", cryptPath: "", locked: false }
+                    // Its partition, blank while the row is being removed
+                    readonly property var partition: driveBlock.drive.partitions.find(p => (p.cryptPath || p.path) === modelData) ?? { label: "", size: "", fstype: "", mountpoint: "", encryption: "", cryptPath: "", locked: false }
+                    readonly property bool encrypted: partition.encryption !== ""
                     readonly property bool mounted: partition.mountpoint !== ""
                     readonly property bool locked: partition.locked
                     readonly property string encryptionName: partition.encryption === "crypto_LUKS" ? "LUKS" : partition.encryption
@@ -88,14 +92,14 @@ Column {
                             Qt.callLater(passwordField.focusInput);
                     }
 
-                    x: 16
-                    width: driveBlock.width - 16
-                    spacing: 4
-
                     function unlock(): void {
                         if (passwordField.text !== "" && Drives.unlock(partition, driveBlock.drive, passwordField.text))
                             passwordField.text = "";
                     }
+
+                    x: 16
+                    width: driveBlock.width - 16
+                    spacing: 4
 
                     // Unlocked: the field closes
                     Connections {
@@ -108,11 +112,11 @@ Column {
 
                     ListRow {
                         width: parent.width
-                        icon: partitionBlock.partition.encryption === "" ? "" : partitionBlock.locked ? "\u{F033E}" : "\u{F0FC6}"
+                        icon: partitionBlock.encrypted ? (partitionBlock.locked ? "\u{F033E}" : "\u{F0FC6}") : ""
                         label: partitionBlock.partition.label
                         sublabel: {
                             const parts = [partitionBlock.partition.size];
-                            if (partitionBlock.partition.encryption !== "")
+                            if (partitionBlock.encrypted)
                                 parts.push(partitionBlock.encryptionName);
                             if (partitionBlock.locked)
                                 parts.push("Locked");
@@ -153,7 +157,7 @@ Column {
                             }
 
                             PanelButton {
-                                visible: partitionBlock.partition.encryption !== "" && !partitionBlock.locked
+                                visible: partitionBlock.encrypted && !partitionBlock.locked
                                 icon: "\u{F033E}"
                                 label: "Lock"
                                 onClicked: Drives.lock(partitionBlock.partition, driveBlock.drive)
@@ -180,13 +184,10 @@ Column {
                 dim: true
             }
 
-            PanelText {
-                visible: driveBlock.error !== ""
+            Banner {
                 x: 16
                 width: driveBlock.width - 16
                 text: driveBlock.error
-                color: Theme.accent
-                wrapMode: Text.Wrap
             }
         }
     }

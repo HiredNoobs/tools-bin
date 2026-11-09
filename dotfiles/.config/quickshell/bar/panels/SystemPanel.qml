@@ -10,9 +10,9 @@ import qs.services
 // the control centre:
 // - System: battery, CPU, memory, temperature and disk usage (CPU and memory open htop sorted
 //   by them, temperature opens btop, a disk opens yazi there), and pending updates.
-// - Power: who and how long up, keep awake, power profile, and the power actions. Keyboard: Left/Right or
-//   Tab/Shift+Tab select an action (the first press selects Lock or Shutdown), Enter runs it
-//   (twice for the ones that confirm).
+// - Power: who and how long up, keep awake, power profile, and the power actions. Keyboard:
+//   Left/Right or Tab/Shift+Tab select an action (the first press selects Lock or Shutdown),
+//   Enter runs it (twice for the ones that confirm).
 // Esc closes.
 Column {
     id: root
@@ -81,7 +81,8 @@ Column {
                 running: true
                 command: ["df", "-B1", "--output=target,size,used", "-x", "tmpfs", "-x", "devtmpfs", "-x", "efivarfs", "-x", "overlay", "-x", "squashfs"]
                 stdout: StdioCollector {
-                    // The mount point can have spaces (a drive's label), so the numbers are read from the end
+                    // The mount point can have spaces (a drive's label), so the numbers are read
+                    // from the end
                     onStreamFinished: system.disks = text.trim().split("\n").slice(1)
                         .map(line => line.trim().match(/^(.*\S)\s+(\d+)\s+(\d+)$/))
                         .filter(f => f && !f[1].startsWith("/boot") && !f[1].startsWith("/efi"))
@@ -146,7 +147,7 @@ Column {
                     required property var modelData
 
                     width: system.width
-                    icon: "\u{F02CA}"
+                    icon: Theme.drivesIcon
                     label: modelData.mount === "/" ? "Disk" : `Disk ${modelData.mount}`
                     value: `${system.gib(modelData.used)} / ${system.gib(modelData.size)}`
                     fraction: modelData.size > 0 ? modelData.used / modelData.size : 0
@@ -261,7 +262,7 @@ Column {
 
             // Keyboard selection among the actions, -1 until a key selects one
             property int selected: -1
-            property real uptimeSeconds: 0
+            readonly property real uptimeSeconds: Number(uptime.text().split(" ")[0])
 
             readonly property var actions: [
                 { icon: "\u{F023}", name: "Lock", command: Exec.lockCommand, confirm: false },
@@ -315,7 +316,6 @@ Column {
             FileView {
                 id: uptime
                 path: "/proc/uptime"
-                onLoaded: power.uptimeSeconds = Number(text().split(" ")[0])
             }
 
             FileView {
@@ -353,19 +353,27 @@ Column {
             ListRow {
                 visible: !Theme.controlCentre
                 width: parent.width
-                icon: KeepAwake.enabled ? "\u{F0176}" : "\u{F0150}"
+                icon: ShellSettings.keepAwake ? "\u{F0176}" : "\u{F0150}"
                 label: "Keep awake"
-                sublabel: KeepAwake.enabled ? "Won't lock, turn off the screen or sleep" : "Lock, screen off and sleep when idle"
-                onClicked: KeepAwake.enabled = !KeepAwake.enabled
+                sublabel: ShellSettings.keepAwake ? "Won't lock, turn off the screen or sleep" : "Lock, screen off and sleep when idle"
+                onClicked: ShellSettings.keepAwake = !ShellSettings.keepAwake
 
                 Toggle {
-                    checked: KeepAwake.enabled
-                    onToggled: KeepAwake.enabled = !KeepAwake.enabled
+                    checked: ShellSettings.keepAwake
+                    onToggled: ShellSettings.keepAwake = !ShellSettings.keepAwake
                 }
             }
 
-            // Power profile, when power-profiles-daemon is running
+            // Power profile, when power-profiles-daemon is installed (going by powerprofilesctl)
             Row {
+                id: profileRow
+
+                readonly property var profiles: [
+                    { profile: PowerProfile.PowerSaver, icon: "\u{F032A}", name: "Saver" },
+                    { profile: PowerProfile.Balanced, icon: "\u{F0A9F}", name: "Balanced" },
+                    { profile: PowerProfile.Performance, icon: "\u{F04C5}", name: "Performance" }
+                ].filter(p => p.profile !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile)
+
                 visible: profilesCheck.present
                 width: parent.width
                 spacing: 8
@@ -381,16 +389,12 @@ Column {
                 }
 
                 Repeater {
-                    model: [
-                        { profile: PowerProfile.PowerSaver, icon: "\u{F032A}", name: "Saver" },
-                        { profile: PowerProfile.Balanced, icon: "\u{F0A9F}", name: "Balanced" },
-                        { profile: PowerProfile.Performance, icon: "\u{F04C5}", name: "Performance" }
-                    ].filter(p => p.profile !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile)
+                    model: profileRow.profiles
 
                     PanelButton {
                         required property var modelData
 
-                        width: (power.width - 2 * 8) / 3
+                        width: (profileRow.width - (profileRow.profiles.length - 1) * profileRow.spacing) / profileRow.profiles.length
                         icon: modelData.icon
                         label: modelData.name
                         highlighted: PowerProfiles.profile === modelData.profile
@@ -413,16 +417,15 @@ Column {
 
                         required property var modelData
                         required property int index
-                        property bool armed: false
+                        readonly property bool armed: disarm.running
                         readonly property bool lit: mouse.containsMouse || index === power.selected || armed
 
                         function activate(): void {
                             if (modelData.confirm && !armed) {
-                                armed = true;
-                                disarm.restart();
+                                disarm.start();
                                 return;
                             }
-                            armed = false;
+                            disarm.stop();
                             root.run(() => Exec.run(modelData.command));
                         }
 
@@ -465,7 +468,6 @@ Column {
                         Timer {
                             id: disarm
                             interval: 3000
-                            onTriggered: action.armed = false
                         }
                     }
                 }

@@ -92,35 +92,32 @@ PanelWindow {
         }
     }
 
+    // Each menu asks to close (Esc, or once it's done) with its closeRequested
+    Connections {
+        target: content.item
+
+        function onCloseRequested(): void {
+            root.close();
+        }
+    }
+
     Component {
         id: launcherPage
-
-        LauncherContent {
-            onCloseRequested: root.close()
-        }
+        LauncherContent {}
     }
 
     Component {
         id: screenshotPage
-
-        ScreenshotMenu {
-            onCloseRequested: root.close()
-        }
+        ScreenshotMenu {}
     }
 
     Component {
         id: wallpaperPage
-
-        WallpaperPicker {
-            onCloseRequested: root.close()
-        }
+        WallpaperPicker {}
     }
 
     Component {
         id: cheatSheetPage
-
-        CheatSheet {
-            onCloseRequested: root.close()
-        }
+        CheatSheet {}
     }
 }

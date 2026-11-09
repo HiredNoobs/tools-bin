@@ -4,8 +4,7 @@ import qs.components
 import qs.services
 
 // Settings › Shell: the control centre, what attaches to the bar, notification pop-ups and the
-// clipboard history.
-// Saved in ShellSettings and applied straight away.
+// clipboard history. Saved in ShellSettings and applied straight away.
 Column {
     id: root
 
@@ -37,38 +36,26 @@ Column {
             onExpandToggled: PanelState.toggle("settings", "attach")
         }
 
-        ToggleRow {
+        AttachRow {
             setting: "attachPanels"
-            visible: root.attachExpanded
-            sub: true
-            enabled: ShellSettings.attachToBar
             label: "Bar icon panels"
             description: "Off, they float just below their icon."
         }
 
-        ToggleRow {
+        AttachRow {
             setting: "attachLauncher"
-            visible: root.attachExpanded
-            sub: true
-            enabled: ShellSettings.attachToBar
             label: "Launcher and menus"
             description: "The launcher (Super+Space), screenshot menu (Print) and wallpaper picker, under the clock. Off, they open in the middle of the screen."
         }
 
-        ToggleRow {
+        AttachRow {
             setting: "attachPopups"
-            visible: root.attachExpanded
-            sub: true
-            enabled: ShellSettings.attachToBar
             label: "Notification pop-ups"
             description: "Off, they float in the top-right corner."
         }
 
-        ToggleRow {
+        AttachRow {
             setting: "attachOsd"
-            visible: root.attachExpanded
-            sub: true
-            enabled: ShellSettings.attachToBar
             label: "Volume and brightness pop-up"
             description: "Off, it floats near the bottom of the screen."
         }
@@ -137,7 +124,7 @@ Column {
             }
         }
 
-        // A fresh start rather than a hot reload, which proved unreliable
+        // A fresh start rather than a hot reload, which doesn't reliably pick up changes
         SettingRow {
             label: "Quickshell"
             description: "Starts the shell again; this window comes back where it was."
@@ -148,5 +135,12 @@ Column {
                 onClicked: RestartState.restartShell()
             }
         }
+    }
+
+    // A drop-down the master switch applies to, listed under it while it's expanded
+    component AttachRow: ToggleRow {
+        visible: root.attachExpanded
+        sub: true
+        enabled: ShellSettings.attachToBar
     }
 }

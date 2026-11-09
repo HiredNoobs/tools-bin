@@ -20,11 +20,6 @@ Item {
     onSelectedChanged: list.positionViewAtIndex(selected, ListView.Contain)
     onQueryChanged: selected = 0
 
-    function move(delta: int): void {
-        if (results.length > 0)
-            selected = Math.max(0, Math.min(results.length - 1, selected + delta));
-    }
-
     function pick(entry): void {
         if (!entry)
             return;
@@ -69,7 +64,7 @@ Item {
             columns: 1
             onAccepted: root.pick(root.results[root.selected])
             onEscaped: root.closeRequested()
-            onMoved: delta => root.move(delta)
+            onMoved: delta => root.selected = search.stepped(root.selected, delta, root.results.length)
             onKeyPressed: event => {
                 if (event.key === Qt.Key_Delete && root.results[root.selected]) {
                     Clipboard.remove(root.results[root.selected]);
@@ -115,7 +110,6 @@ Item {
 
                     PanelText {
                         text: "\u{F0156}"
-                        dim: !forget.containsMouse
                         color: forget.containsMouse ? Theme.critical : Theme.subtext
 
                         MouseArea {

@@ -1,6 +1,3 @@
-// The icon theme comes from QS_ICON_THEME (env.lua's default, then Settings › Appearance's
-// choice in appearance.lua); without one only the basic hicolor set is found
-
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
@@ -23,27 +20,40 @@ ShellRoot {
 
     property bool barVisible: true
 
-    // Singletons are only created when first used; create these at start so update checks run
-    // on schedule, stream titles are remembered before the panels first open, the Bluetooth
-    // pairing agent is there before anything pairs, nightlight's schedule runs, the lid and low
-    // battery are handled, the login screen gets the current wallpaper, colours and avatar, and
-    // the colour scheme follows the wallpaper if it's set to, drives plugged in are mounted, and
-    // the clipboard history starts, the shell's icons follow Appearance's, and a local
-    // hypridle config gets the current lock commands
+    // The bar on the focused monitor
+    function focusedBar(): var {
+        const monitor = Hyprland.focusedMonitor?.name;
+        return bars.instances.find(bar => bar.screen.name === monitor);
+    }
+
+    // Singletons are only made when first used; these are made at start, as each has work to do
+    // before anything opens it
     Component.onCompleted: {
+        // Checks for updates on schedule
         Updates.available;
+        // Remembers stream titles before the panels first open
         StreamTitles.titles;
+        // Starts the Bluetooth pairing agent before anything pairs
         BluetoothAgent.ready;
+        // Runs nightlight's schedule
         Nightlight.enabled;
+        // Handles the lid and a low battery
         Lid.hasLid;
         LowBattery.warned;
+        // Gives the login screen the current wallpaper, colours and avatar
         LockShare.shared;
+        // Has the colour scheme follow the wallpaper, if it's set to
         ColourScheme.current;
+        // Mounts drives as they're plugged in
         Drives.drives;
+        // Reads back what was on screen before a restart the shell did itself
         RestartState.restored;
+        // Starts the clipboard history
         Clipboard.entries;
+        // Keeps the shell's icons the same as Appearance's
         Appearance.loaded;
-        IdleSettings.loaded;
+        // Gives a local hypridle config the current lock commands
+        IdleSettings.defaultLoaded;
     }
 
     // A window for Bluetooth pairing requests, one after another, there until answered (or
@@ -98,7 +108,7 @@ ShellRoot {
     // wallpaper window (always there, unlike the bar, which can be hidden)
     IdleInhibitor {
         window: backgrounds.instances[0] ?? null
-        enabled: KeepAwake.enabled
+        enabled: ShellSettings.keepAwake
     }
 
     // Password prompts for admin actions (the authentication agent)
@@ -152,12 +162,10 @@ ShellRoot {
 
         // Under the focused monitor's bar, or the centred popup (also while the bar is hidden)
         function show(name: string): void {
-            if (Theme.launcherAttached && root.barVisible) {
-                const monitor = Hyprland.focusedMonitor?.name;
-                bars.instances.find(bar => bar.screen.name === monitor)?.togglePanelByName(name);
-            } else {
+            if (Theme.launcherAttached && root.barVisible)
+                root.focusedBar()?.togglePanelByName(name);
+            else
                 launcher.toggle(name);
-            }
         }
 
         function toggle(): void {
@@ -195,17 +203,31 @@ ShellRoot {
         }
     }
 
+    // Opens it at `section`, or where it was left for ""
+    function openSettings(section: string): void {
+        if (section !== "")
+            root.settingsPage = section;
+        if (settingsWindow.active)
+            Windows.focusApp(["org.quickshell"], "Settings");
+        else
+            settingsWindow.active = true;
+    }
+
+    // Panels' links to their settings section
+    Connections {
+        target: Settings
+
+        function onOpenRequested(section: string): void {
+            root.openSettings(section);
+        }
+    }
+
     // `qs ipc call settings open [section]` (Super+I opens it where it was left), `close`
     IpcHandler {
         target: "settings"
 
         function open(section: string): void {
-            if (section !== "")
-                root.settingsPage = section;
-            if (settingsWindow.active)
-                Windows.focusApp(["org.quickshell"], "Settings");
-            else
-                settingsWindow.active = true;
+            root.openSettings(section);
         }
 
         function close(): void {
@@ -219,7 +241,7 @@ ShellRoot {
                 RestartState.restored = null;
                 return;
             }
-            open(state.page ?? "");
+            root.openSettings(state.page ?? "");
         }
     }
 
@@ -299,7 +321,7 @@ ShellRoot {
         }
 
         function cancel(): void {
-            switcher.cancel();
+            switcher.close();
         }
     }
 
@@ -314,8 +336,7 @@ ShellRoot {
         // Toggle a panel on the focused monitor's bar, bringing the bar back if it's hidden
         function panel(name: string): void {
             root.barVisible = true;
-            const monitor = Hyprland.focusedMonitor?.name;
-            bars.instances.find(bar => bar.screen.name === monitor)?.togglePanelByName(name);
+            root.focusedBar()?.togglePanelByName(name);
         }
     }
 

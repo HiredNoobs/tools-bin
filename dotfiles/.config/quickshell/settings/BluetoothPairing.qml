@@ -15,6 +15,8 @@ Column {
     readonly property var request: BluetoothAgent.request
     readonly property string type: request?.type ?? ""
     readonly property bool needsInput: type === "pin" || type === "passkey"
+    // Asks to let a device pair or connect, answered with Allow or Deny
+    readonly property bool asksPermission: type === "authorize" || type === "service"
 
     function accept(): void {
         if (needsInput && field.text.trim() === "")
@@ -26,15 +28,20 @@ Column {
         BluetoothAgent.answer(false, "");
     }
 
+    // Keyboard focus to the PIN or passkey box, or else to this, so Esc works
+    function focusAnswer(): void {
+        Qt.callLater(() => needsInput ? field.focusInput() : root.forceActiveFocus());
+    }
+
     width: 380
     spacing: 14
 
-    Component.onCompleted: Qt.callLater(() => needsInput ? field.focusInput() : root.forceActiveFocus())
+    Component.onCompleted: focusAnswer()
 
     // The next waiting request takes this one's place
     onRequestChanged: {
         field.text = "";
-        Qt.callLater(() => needsInput ? field.focusInput() : root.forceActiveFocus());
+        focusAnswer();
     }
 
     Keys.onPressed: event => {
@@ -107,13 +114,13 @@ Column {
         spacing: 8
 
         PanelButton {
-            label: root.type === "display" ? "Cancel" : root.type === "authorize" || root.type === "service" ? "Deny" : "Reject"
+            label: root.type === "display" ? "Cancel" : root.asksPermission ? "Deny" : "Reject"
             onClicked: root.reject()
         }
 
         PanelButton {
             visible: root.type !== "display"
-            label: root.type === "authorize" || root.type === "service" ? "Allow" : "Pair"
+            label: root.asksPermission ? "Allow" : "Pair"
             highlighted: true
             onClicked: root.accept()
         }

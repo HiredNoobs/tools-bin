@@ -10,10 +10,10 @@ import qs.services
 // focused monitor. Click a workspace to go there or a window to focus it; drag a window onto
 // another workspace (either row) to move it there, to the left or right of the window it's
 // dropped on, or onto another window of its own workspace to swap them (the overview stays
-// open). Keyboard: arrows move
-// the selection (Tab/Shift+Tab through every workspace in turn), Enter goes there, 1-9/0 jump
-// within the selected row, typing searches windows (then the arrows step through the matches
-// and Enter focuses the selected one), Esc clears the search and then closes.
+// open). Keyboard: arrows move the selection (Tab/Shift+Tab through every workspace in turn),
+// Enter goes there, 1-9/0 jump within the selected row, typing searches windows (then the arrows
+// step through the matches and Enter focuses the selected one), Esc clears the search and then
+// closes.
 PanelWindow {
     id: root
 
@@ -32,8 +32,7 @@ PanelWindow {
         for (const row of rows) {
             for (const entry of row.entries) {
                 for (const t of entry.workspace?.toplevels.values ?? []) {
-                    const ipc = t.lastIpcObject;
-                    if ([t.title, ipc.class, ipc.initialClass].some(part => (part ?? "").toLowerCase().includes(text)))
+                    if (Windows.matches(t, text))
                         found.push(t);
                 }
             }
@@ -41,16 +40,17 @@ PanelWindow {
         return found;
     }
     property int selectedMatch: 0
-
-    // Window being dragged, where the pointer is, and the workspace miniature it's over
-    property HyprlandToplevel dragging: null
-    property point dragPosition
-    property var dropPreview: null
     readonly property var selectedWindow: matches[Math.min(selectedMatch, matches.length - 1)] ?? null
 
     onFilterChanged: selectedMatch = 0
 
-    // [{ title, monitor, entries: [{ id, label, workspace, foreign }] }], one per monitor by role
+    // Window being dragged, where the pointer is, and the workspace miniature it's over
+    property HyprlandToplevel draggedWindow: null
+    property point dragPosition
+    property var dropTarget: null
+
+    // One per monitor by role:
+    // [{ title, monitor, offset, entries: [{ id, label, workspace, foreign }] }]
     readonly property var rows: {
         const offsets = WorkspaceRanges.offsets;
         const monitors = Hyprland.monitors.values;
@@ -79,7 +79,7 @@ PanelWindow {
                 workspace: ws,
                 foreign: true
             }));
-            return { title: WorkspaceRanges.titles[offset / 10] ?? name, monitor: monitor, entries: entries };
+            return { title: WorkspaceRanges.titles[offset / 10] ?? name, monitor: monitor, offset: offset, entries: entries };
         });
     }
 
@@ -112,7 +112,7 @@ PanelWindow {
 
     function close(): void {
         open = false;
-        dragging = null;
+        draggedWindow = null;
     }
 
     // Moves a dragged window to the workspace it was dropped on, without following it. Next to
@@ -123,21 +123,21 @@ PanelWindow {
     // another window of its own workspace, the two swap places.
     function drop(toplevel: HyprlandToplevel): void {
         // Read the drop target before ending the drag, which clears it
-        const preview = dropPreview;
-        const target = preview?.workspaceId;
-        const beside = preview?.dropWindow ?? null;
-        const side = preview?.dropSide ?? "";
-        dragging = null;
-        dropPreview = null;
-        if (!preview)
+        const target = dropTarget;
+        const workspaceId = target?.workspaceId;
+        const beside = target?.dropWindow ?? null;
+        const side = target?.dropSide ?? "";
+        draggedWindow = null;
+        dropTarget = null;
+        if (!target)
             return;
         const window = `address:0x${toplevel.address}`;
 
         if (side === "swap") {
             runLua(keepingView(`hl.dispatch(hl.dsp.window.swap({ window = '${window}', with = 'address:0x${beside.address}' }))`, toplevel));
-        } else if (target !== toplevel.workspace?.id) {
-            const move = `hl.dispatch(hl.dsp.window.move({ workspace = ${Exec.workspace(target)}, window = '${window}', follow = false }))`;
-            if (beside && side !== "") {
+        } else if (workspaceId !== toplevel.workspace?.id) {
+            const move = `hl.dispatch(hl.dsp.window.move({ workspace = ${Exec.workspace(workspaceId)}, window = '${window}', follow = false }))`;
+            if (beside) {
                 const split = side === "l" || side === "t" ? 1 : 2;
                 runLua(keepingView(`
                     local split = hl.get_config('dwindle.force_split')
@@ -188,7 +188,7 @@ PanelWindow {
     }
 
     function goToWorkspace(id: int): void {
-        Hyprland.dispatch(`hl.dsp.focus({ workspace = ${Exec.workspace(id)} })`);
+        Windows.goToWorkspace(id);
         close();
     }
 
@@ -243,7 +243,7 @@ PanelWindow {
         right: true
     }
     exclusionMode: ExclusionMode.Ignore
-    color: "transparent"
+    color: Qt.alpha(Theme.background, 0.88)
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-overview"
     // On demand rather than exclusive: Hyprland only lets the pointer reach an exclusive layer,
@@ -267,20 +267,15 @@ PanelWindow {
     Backdrops {
         shown: root.open
         exclude: root.targetScreen
-        color: Qt.alpha(Theme.background, 0.88)
+        color: root.color
         namespace: "quickshell-overview-backdrop"
         onClicked: root.close()
     }
 
-    // Backdrop; clicking it closes
-    Rectangle {
+    // Clicking the backdrop closes the overview
+    MouseArea {
         anchors.fill: parent
-        color: Qt.alpha(Theme.background, 0.88)
-
-        MouseArea {
-            anchors.fill: parent
-            onClicked: root.close()
-        }
+        onClicked: root.close()
     }
 
     Column {
@@ -325,9 +320,7 @@ PanelWindow {
                     // Number keys jump within the selected row, unless typing a search
                     if (search.text === "" && event.key >= Qt.Key_0 && event.key <= Qt.Key_9) {
                         const n = event.key === Qt.Key_0 ? 10 : event.key - Qt.Key_0;
-                        const row = root.rows[root.selectedRow];
-                        const entry = row?.entries.find(e => !e.foreign && e.label === String(n));
-                        root.goToWorkspace(entry ? entry.id : (row ? row.entries[0].id - 1 + n : n));
+                        root.goToWorkspace((root.rows[root.selectedRow]?.offset ?? 0) + n);
                         break;
                     }
                     return;
@@ -390,26 +383,19 @@ PanelWindow {
                                 onClicked: root.goToWorkspace(tile.modelData.id)
                                 onWindowClicked: toplevel => root.focusWindow(toplevel)
                                 onWindowDragged: (toplevel, position) => {
-                                    root.dragging = toplevel;
+                                    root.draggedWindow = toplevel;
                                     root.dragPosition = position;
                                 }
                                 onWindowDropped: toplevel => root.drop(toplevel)
 
-                                // Drop target while a window is dragged over it
-                                dragged: root.dragging
+                                // The drop target while a window is dragged over it
+                                draggedWindow: root.draggedWindow
                                 dragPoint: root.dragPosition
-                                dragOver: {
-                                    if (!root.dragging)
-                                        return false;
-                                    const local = mapFromItem(null, root.dragPosition.x, root.dragPosition.y);
-                                    return local.x >= 0 && local.y >= 0 && local.x <= width && local.y <= height;
-                                }
-                                highlighted: dragOver
                                 onDragOverChanged: {
                                     if (dragOver)
-                                        root.dropPreview = preview;
-                                    else if (root.dropPreview === preview)
-                                        root.dropPreview = null;
+                                        root.dropTarget = preview;
+                                    else if (root.dropTarget === preview)
+                                        root.dropTarget = null;
                                 }
                             }
                         }
@@ -419,9 +405,9 @@ PanelWindow {
         }
     }
 
-    // Follows the pointer while dragging a window: its live capture, or its icon until that arrives
+    // Follows the pointer while dragging a window, showing its live capture
     Rectangle {
-        visible: root.dragging !== null
+        visible: root.draggedWindow !== null
         x: root.dragPosition.x - width / 2
         y: root.dragPosition.y - height / 2
         width: 200
@@ -433,11 +419,10 @@ PanelWindow {
         opacity: 0.9
 
         ScreencopyView {
-            id: ghostCapture
             anchors.fill: parent
             anchors.margins: 3
-            captureSource: root.dragging?.wayland ?? null
-            live: root.dragging !== null
+            captureSource: root.draggedWindow?.wayland ?? null
+            live: root.draggedWindow !== null
             constraintSize: Qt.size(width * 2, height * 2)
         }
     }

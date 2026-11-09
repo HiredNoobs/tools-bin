@@ -83,16 +83,14 @@ Item {
         height: childrenRect.height
     }
 
-    PanelText {
+    ExpandChevron {
         id: chevron
         visible: root.expandable
+        expanded: root.expanded
         anchors.verticalCenter: parent.verticalCenter
         anchors.right: parent.right
         anchors.rightMargin: 14
         width: visible ? 30 : 0
         horizontalAlignment: Text.AlignRight
-        text: root.expanded ? "\u{F077}" : "\u{F078}"
-        color: root.expanded ? Theme.accent : Theme.subtext
-        font.pixelSize: Theme.panelFontSize - 3
     }
 }

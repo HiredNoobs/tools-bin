@@ -17,14 +17,12 @@ Singleton {
 
     // Option ("input.touchpad.tap_to_click") -> value, for the options below
     property var values: ({})
-    property bool loaded: false
-    property bool hasSaved: false
     property string lastError: ""
     // Options changed from here, saved in input.lua, and their values before the first change
     property var custom: []
     property var defaults: ({})
 
-    readonly property string savedPath: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/hypr/input.lua"
+    readonly property string savedPath: `${Exec.configDir}/hypr/input.lua`
 
     // The options managed here
     readonly property var options: [
@@ -55,7 +53,7 @@ Singleton {
         for (const option of Object.keys(changes))
             before[option] = values[option];
         values = Object.assign({}, values, changes);
-        run(`hl.config(${lua(nest(changes))})`, ok => {
+        run(`hl.config(${Exec.luaValue(nest(changes))})`, ok => {
             if (!ok) {
                 refresh();
                 return;
@@ -80,16 +78,13 @@ Singleton {
     }
 
     // Back to the config's values: dropped from input.lua, and the value from before the first
-    // change set again. One without a value kept (an older input.lua) needs the config reloaded.
+    // change set again
     function reset(resetOptions: var): void {
         const restore = {};
-        let reloadConfig = false;
         const defaults = Object.assign({}, root.defaults);
         for (const option of resetOptions) {
             if (option in defaults)
                 restore[option] = defaults[option];
-            else
-                reloadConfig = true;
             delete defaults[option];
         }
         custom = custom.filter(option => !resetOptions.includes(option));
@@ -97,15 +92,10 @@ Singleton {
         save();
         if (Object.keys(restore).length > 0) {
             values = Object.assign({}, values, restore);
-            run(`hl.config(${lua(nest(restore))})`, ok => {
+            run(`hl.config(${Exec.luaValue(nest(restore))})`, ok => {
                 if (!ok)
                     refresh();
             });
-        }
-        // Once the file's rewritten (straight away: blockWrites) or gone
-        if (reloadConfig) {
-            Exec.run(custom.length === 0 ? `rm -f ${Exec.quote(savedPath)}; hyprctl reload` : "hyprctl reload");
-            refreshTimer.restart();
         }
     }
 
@@ -122,24 +112,9 @@ Singleton {
         return tree;
     }
 
-    // A value as Lua (strings quoted, tables written out). `indent` is untyped: a typed string
-    // parameter left out arrives as the text "undefined".
-    function lua(value: var, indent: var): string {
-        indent = indent ?? "";
-        if (typeof value === "string")
-            return Exec.lua(value);
-        if (typeof value === "object" && value !== null) {
-            const inner = indent + "    ";
-            const fields = Object.entries(value).map(([key, item]) => `${inner}${key} = ${lua(item, inner)}`);
-            return `{\n${fields.join(",\n")}\n${indent}}`;
-        }
-        return String(value);
-    }
-
     function save(): void {
         if (custom.length === 0) {
             Exec.run(`rm -f ${Exec.quote(savedPath)}`);
-            hasSaved = false;
             return;
         }
         const settings = {};
@@ -154,11 +129,10 @@ Singleton {
             "-- Loaded by hyprland.lua after the machine file; kept by the setup script's rsync.",
             "-- Delete this file (or use the reset buttons in settings) to go back to the config's.",
             "",
-            `hl.config(${lua(nest(settings))})`,
+            `hl.config(${Exec.luaValue(nest(settings), "")})`,
             ""
         ];
         savedFile.setText(lines.join("\n"));
-        hasSaved = true;
     }
 
     function refresh(): void {
@@ -194,16 +168,8 @@ Singleton {
                     } catch (e) {}
                 }
                 root.values = values;
-                root.loaded = true;
             }
         }
-    }
-
-
-    Timer {
-        id: refreshTimer
-        interval: 800
-        onTriggered: root.refresh()
     }
 
     FileView {
@@ -212,7 +178,6 @@ Singleton {
         blockWrites: true
         printErrors: false
         onLoaded: {
-            root.hasSaved = true;
             const header = text().match(/^-- options: (.*)$/m);
             root.custom = header ? header[1].split(",").filter(o => o !== "") : [];
             const defaults = text().match(/^-- defaults: (.*)$/m);
@@ -222,6 +187,5 @@ Singleton {
                 root.defaults = {};
             }
         }
-        onLoadFailed: root.hasSaved = false
     }
 }

@@ -31,6 +31,16 @@ Singleton {
         Hyprland.dispatch(`hl.dsp.focus({ window = "address:0x${window.address}" })`);
     }
 
+    function goToWorkspace(id: int): void {
+        Hyprland.dispatch(`hl.dsp.focus({ workspace = ${Exec.workspace(id)} })`);
+    }
+
+    // Whether its title or class contains `text` (lower case), as searches match windows
+    function matches(window: HyprlandToplevel, text: string): bool {
+        const ipc = window.lastIpcObject;
+        return [window.title, ipc.class, ipc.initialClass].some(part => (part ?? "").toLowerCase().includes(text));
+    }
+
     // Its Wayland app id, or its class for XWayland windows ("" with neither)
     function appIdOf(window: HyprlandToplevel): string {
         return window.wayland?.appId || window.lastIpcObject.class || "";

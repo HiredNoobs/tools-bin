@@ -57,7 +57,7 @@ Column {
     width: 360
     spacing: 10
 
-    // Scan only while the panel is open (as well as anything else scanning), also with a Wi-Fi
+    // Scans for Wi-Fi while open, alongside anything else that's scanning, including on a Wi-Fi
     // device that turns up meanwhile. A Bluetooth scan started here stops on closing, unless
     // Settings › Bluetooth is scanning too.
     onWifiDeviceChanged: NetworkConnections.setScanning(root, wifiDevice)
@@ -167,7 +167,7 @@ Column {
                         onCancelled: root.passwordNetwork = null
                     }
 
-                    // A saved password that no longer works asks again
+                    // A saved password that's rejected asks again
                     Connections {
                         target: networkEntry.modelData
                         function onConnectionFailed(reason) {
@@ -205,7 +205,7 @@ Column {
         PanelButton {
             icon: "\u{F013}"
             label: "Network settings"
-            onClicked: root.run(() => Exec.run("qs ipc call settings open network"))
+            onClicked: root.run(() => Settings.open("network"))
         }
     }
 
@@ -305,6 +305,6 @@ Column {
         visible: root.adapter !== null
         icon: "\u{F013}"
         label: "Bluetooth settings"
-        onClicked: root.run(() => Exec.run("qs ipc call settings open bluetooth"))
+        onClicked: root.run(() => Settings.open("bluetooth"))
     }
 }

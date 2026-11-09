@@ -2,10 +2,10 @@ import QtQuick
 import qs.components
 
 // A text box for a value saved with Enter (a name, a time), showing `value` until edited.
-// Enter hands over the trimmed text through `normalize` (`committed`) when it's `acceptable`
-// and differs, then the box follows `value` again (left as it is if not acceptable, to fix).
-// Leaving the box saves it too with `commitOnLeave`; either way, leaving it with text that
-// isn't acceptable puts `value` back.
+// Enter saves the trimmed text if it's `acceptable`: it's passed through `normalize`, emitted
+// as `committed` if it differs from `value`, and the box then follows `value` again. Text that
+// isn't acceptable stays in the box to be fixed. With `commitOnLeave`, leaving the box saves
+// too; either way, leaving it with text that isn't acceptable puts `value` back.
 TextField {
     id: root
 

@@ -15,12 +15,6 @@ Column {
     // control centre lets them grow, as its tab scrolls already
     property real maxListHeight: 520
 
-    // Expanded app groups (see PanelState). Groups start collapsed, so the center opens as a
-    // list of apps rather than filling the screen, and stay open for the session once opened
-    function toggleGroup(app: string): void {
-        PanelState.toggle("notifications", app);
-    }
-
     width: 380
     spacing: 10
 
@@ -84,7 +78,10 @@ Column {
                     id: group
 
                     required property string modelData
-                    readonly property var info: Notifications.groups.find(g => g.app === modelData) ?? { app: modelData, notifications: [] }
+                    // Its group, blank while the row is being removed
+                    readonly property var info: Notifications.groups.find(g => g.app === modelData) ?? { notifications: [] }
+                    // Groups start collapsed, so the center opens as a list of apps rather than
+                    // filling the screen, and stay open for the session once opened (PanelState)
                     readonly property bool open: PanelState.isOpen("notifications", modelData)
 
                     width: groupColumn.width
@@ -95,7 +92,7 @@ Column {
                         iconSource: Icons.resolve([group.info.icon, DesktopEntries.byId(group.info.desktopEntry)?.icon ?? ""])
                         label: group.modelData
                         sublabel: `${group.info.notifications.length} notification${group.info.notifications.length === 1 ? "" : "s"}`
-                        onClicked: root.toggleGroup(group.modelData)
+                        onClicked: PanelState.toggle("notifications", group.modelData)
 
                         Row {
                             spacing: 10

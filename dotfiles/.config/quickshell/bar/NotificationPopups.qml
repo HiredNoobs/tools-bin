@@ -14,56 +14,53 @@ Item {
     property bool shown: true
 
     readonly property bool attached: Theme.popupsAttached
+    // The curves joining it to the bar. It also stays this far in from the bar's end, so the
+    // right-hand curve meets the bar's straight edge rather than its rounded corner.
     readonly property real fillet: attached ? Theme.radius : 0
-    // Stays clear of the bar's rounded end so the fillet has a straight edge to join
-    readonly property real edgeInset: attached ? Theme.radius : 0
     readonly property bool open: shown && Notifications.popups.length > 0
     // Actually on screen: the bar is up, and no fullscreen window covers it (the popups are in
     // the bar's layer). While none is, Notifications holds their timeouts.
     readonly property bool seen: open && (QsWindow.window?.visible ?? false) && !(Hyprland.focusedMonitor?.activeWorkspace?.hasFullscreen ?? false)
     readonly property int padding: 10
-    // Notification id -> notification for the cards on screen, kept until the stack has
-    // closed so the last cards don't blank out while it shrinks
+    // Notification id -> notification for each card in the list, including the ones fading out
     property var held: ({})
 
     // Keeps a ListModel in step with Notifications.popups, so only the popups that come and go
     // animate (replacing a plain array model would rebuild every card)
     function sync(): void {
-        const ids = Notifications.popups.map(n => n.id);
-        // The last popup going: keep the cards while the stack closes around them (like the
-        // panels do), instead of shrinking an empty box
-        if (ids.length === 0) {
+        const popups = Notifications.popups;
+        // The last popup going: the cards stay while the stack closes around them, as the
+        // panels' content does, and are cleared once it has
+        if (popups.length === 0) {
             clearAfterClose.restart();
             return;
         }
         clearAfterClose.stop();
-        // Drop the cards that finished going last time (still listed now: fading out)
-        const keep = new Set(ids);
+        const ids = popups.map(n => n.id);
+        const listed = [];
         for (let i = 0; i < popupModel.count; i++)
-            keep.add(popupModel.get(i).nid);
+            listed.push(popupModel.get(i).nid);
+        // A card removed below fades out still showing its notification, so `held` keeps the
+        // listed ones until the next sync, and drops the ones removed last time
         const kept = {};
-        for (const id of Object.keys(held))
-            if (keep.has(Number(id)))
-                kept[id] = held[id];
+        for (const id of listed)
+            kept[id] = held[id];
+        for (const notification of popups) {
+            if (!listed.includes(notification.id))
+                kept[notification.id] = notification;
+        }
         held = kept;
-        for (let i = popupModel.count - 1; i >= 0; i--) {
-            if (!ids.includes(popupModel.get(i).nid))
+        for (let i = listed.length - 1; i >= 0; i--) {
+            if (!ids.includes(listed[i]))
                 popupModel.remove(i);
         }
         ids.forEach((id, index) => {
-            let found = -1;
-            for (let i = 0; i < popupModel.count; i++) {
-                if (popupModel.get(i).nid === id)
-                    found = i;
-            }
-            if (found === -1) {
-                held = Object.assign({}, held, { [id]: Notifications.popups[index] });
+            if (!listed.includes(id))
                 popupModel.insert(index, { nid: id });
-            }
         });
     }
 
-    x: parent.width - width - edgeInset
+    x: parent.width - width - fillet
     y: Theme.barHeight + (attached ? 0 : Theme.panelGap)
     width: 400 + 2 * fillet
     height: open ? list.contentHeight + 2 * padding : 0
@@ -78,15 +75,12 @@ Item {
 
     Component.onCompleted: sync()
 
-    onSeenChanged: {
-        if (seen)
-            Notifications.popupsSeenAt = Date.now();
-    }
-
+    // Tells Notifications the popups are on screen: as soon as they are, then four times a second
     Timer {
         interval: 250
         repeat: true
         running: root.seen
+        triggeredOnStart: true
         onTriggered: Notifications.popupsSeenAt = Date.now()
     }
 
@@ -144,7 +138,7 @@ Item {
                     else if (Notifications.hovered === notification)
                         Notifications.hovered = null;
                 }
-                // Gone while under the mouse (e.g. its screen unplugged): no longer held
+                // Destroyed under the mouse (e.g. its screen unplugged): let its timeout run
                 Component.onDestruction: {
                     if (hovered && Notifications.hovered === notification)
                         Notifications.hovered = null;

@@ -4,9 +4,9 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Shell options changed from the settings window (Shell page), saved in Quickshell's state
-// folder so they survive restarts (not in the repo, not synced between machines). The defaults
-// are below; Theme and the services read them from here, so changes apply straight away.
+// Shell options changed from the settings window, saved in Quickshell's state folder so they
+// survive restarts (not in the repo, not synced between machines). The defaults are below;
+// Theme and the services read them from here, so changes apply straight away.
 Singleton {
     id: root
 
@@ -82,7 +82,9 @@ Singleton {
     property alias clipboardHistory: adapter.clipboardHistory
     // ...but not text that looks like a password (see Clipboard.looksLikePassword)
     property alias clipboardSkipPasswords: adapter.clipboardSkipPasswords
-    // Keep awake (see KeepAwake), kept on through restarts until switched off
+    // Keep awake (the system panel): while on, the wallpaper's idle inhibitor (shell.qml) stops
+    // hypridle's timers, so the screen doesn't lock, turn off or suspend. Kept on through restarts
+    // until switched off.
     property alias keepAwake: adapter.keepAwake
     // Appearance presets also switch to a cursor that suits them (see Presets)
     property alias presetCursors: adapter.presetCursors

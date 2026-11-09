@@ -33,7 +33,7 @@ Column {
         const surround = output.includes("surround") ? "surround sound " : "";
         let to = "the speakers or headphones";
         if (output.startsWith("hdmi"))
-            to = `${surround === "" ? "" : surround}a screen over HDMI / DisplayPort`;
+            to = `${surround}a screen over HDMI / DisplayPort`;
         else if (output.startsWith("iec958"))
             to = "the digital (S/PDIF) output";
         else if (surround !== "")
@@ -176,15 +176,15 @@ Column {
         }
     }
 
-    // Mute, a slider up to 100% (150% with boosting allowed, marked at 100%), and the percentage
+    // Mute, a slider up to 100% (150% with boosting allowed, marked at 100%), and the percentage.
+    // The mute button is a speaker for an output, a microphone for an input or a recording app.
     component VolumeControl: Row {
         id: volumeControl
 
         property PwNode node
         readonly property bool muted: node?.audio?.muted ?? false
         readonly property real volume: node?.audio?.volume ?? 0
-        property string icon: "\u{F028}"
-        property string mutedIcon: "\u{EEE8}"
+        readonly property bool output: node?.type === PwNodeType.AudioSink
 
         width: parent.width
         spacing: 10
@@ -192,7 +192,7 @@ Column {
         PanelButton {
             anchors.verticalCenter: parent.verticalCenter
             width: 36
-            icon: volumeControl.muted ? volumeControl.mutedIcon : volumeControl.icon
+            icon: volumeControl.output ? (volumeControl.muted ? "\u{EEE8}" : "\u{F028}") : (volumeControl.muted ? "\u{F131}" : "\u{F130}")
             highlighted: volumeControl.muted
             onClicked: {
                 if (volumeControl.node?.audio)
@@ -264,8 +264,6 @@ Column {
 
         VolumeControl {
             node: deviceBlock.device
-            icon: deviceBlock.device?.isSink ? "\u{F028}" : "\u{F130}"
-            mutedIcon: deviceBlock.device?.isSink ? "\u{EEE8}" : "\u{F131}"
         }
 
         // Only when there's a choice; unplugged ones are greyed out
@@ -280,16 +278,11 @@ Column {
             }
 
             ChoiceButtons {
-                readonly property var ports: deviceBlock.portInfo?.ports ?? []
-
-                choices: ports.map(port => port.name)
-                current: deviceBlock.portInfo?.active ?? ""
-                format: name => {
-                    const port = ports.find(p => p.name === name);
-                    return port.available ? port.description : `${port.description} (unplugged)`;
-                }
-                isEnabled: name => ports.find(p => p.name === name)?.available ?? false
-                onChosen: name => AudioCards.setPort(deviceBlock.device, name)
+                choices: deviceBlock.portInfo?.ports ?? []
+                current: choices.find(port => port.name === deviceBlock.portInfo.active)
+                format: port => port.available ? port.description : `${port.description} (unplugged)`
+                isEnabled: port => port.available
+                onChosen: port => AudioCards.setPort(deviceBlock.device, port.name)
             }
         }
 
@@ -363,11 +356,8 @@ Column {
             onChosen: item => AudioCards.moveStream(streamBlock.stream, item.device)
         }
 
-        // Recording: a mic
         VolumeControl {
             node: streamBlock.stream
-            icon: "\u{F130}"
-            mutedIcon: "\u{F131}"
         }
     }
 }

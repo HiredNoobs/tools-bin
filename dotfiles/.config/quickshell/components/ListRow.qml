@@ -4,7 +4,7 @@ import qs
 
 // Clickable row with an icon (font glyph, or image via iconSource), a label, an optional
 // second line and a trailing item (e.g. a check mark or button). `selected` highlights it
-// in the accent colour.
+// in the accent colour; it greys out while disabled.
 Rectangle {
     id: root
 
@@ -23,6 +23,7 @@ Rectangle {
     implicitHeight: Math.max(textColumn.implicitHeight, trailingArea.childrenRect.height) + 12
     radius: 8
     color: clickable && hovered ? Theme.surfaceHover : selected ? Theme.surface : "transparent"
+    opacity: enabled ? 1 : 0.4
 
     Behavior on color {
         ColorAnimation { duration: 150 }

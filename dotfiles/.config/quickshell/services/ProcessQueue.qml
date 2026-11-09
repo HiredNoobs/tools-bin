@@ -30,10 +30,6 @@ Scope {
         waiting = waiting.slice(1);
     }
 
-    function clear(): void {
-        waiting = [];
-    }
-
     function next(): void {
         if (current || waiting.length === 0)
             return;

@@ -2,7 +2,7 @@ import QtQuick
 import qs
 
 // A button for something that can't be undone (forgetting a network or a device): the first
-// click arms it (lit, saying `armedLabel`), and a second within `timeout` ms does it
+// click arms it (lit, saying `armedLabel`), and a second within three seconds does it
 // (`confirmed`). With `iconOnly` it shows just its icon until armed.
 PanelButton {
     id: root
@@ -10,7 +10,6 @@ PanelButton {
     property string text
     property string armedLabel: `${text}? Click again`
     property bool iconOnly: false
-    property int timeout: 3000
     readonly property bool armed: disarmTimer.running
 
     signal confirmed
@@ -32,6 +31,6 @@ PanelButton {
 
     Timer {
         id: disarmTimer
-        interval: root.timeout
+        interval: 3000
     }
 }

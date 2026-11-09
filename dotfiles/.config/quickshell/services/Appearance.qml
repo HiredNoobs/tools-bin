@@ -22,9 +22,6 @@ import qs
 Singleton {
     id: root
 
-    readonly property string home: Quickshell.env("HOME")
-    readonly property string configDir: Quickshell.env("XDG_CONFIG_HOME") || `${home}/.config`
-
     // Current choices, read from gsettings (and Qt's own files for the Qt-only ones)
     property bool dark: true
     property string gtkTheme: ""
@@ -79,50 +76,28 @@ Singleton {
         }
     }
 
+    // Back to its value from before the first change
     function revert(key: string): void {
-        const value = originals[key];
-        switch (key) {
-        case "dark":
-            setDark(value);
-            break;
-        case "gtkTheme":
-            setGtkTheme(value);
-            break;
-        case "kvantumTheme":
-            setKvantumTheme(value);
-            break;
-        case "iconTheme":
-            setIconTheme(value);
-            break;
-        case "cursor":
-            setCursor(value, cursorSize);
-            break;
-        case "cursorSize":
-            setCursor(cursorTheme, value);
-            break;
-        case "font":
-            setFont(value, fontSize);
-            break;
-        case "fontSize":
-            setFont(font, value);
-            break;
-        case "monoFont":
-            setMonoFont(value, monoSize);
-            break;
-        case "monoSize":
-            setMonoFont(monoFont, value);
-            break;
-        // Back to its own font (or the shared one), at the size it had then
-        case "qtFont":
-            setQtFont(value, originals.qtFontSize ?? (qtFontSize || fontSize));
-            break;
-        case "qtFontSize":
-            setQtFont(qtFont, value);
-            break;
-        case "portalDialogs":
-            setPortalDialogs(value);
-            break;
-        }
+        const setters = {
+            dark: value => setDark(value),
+            gtkTheme: value => setGtkTheme(value),
+            kvantumTheme: value => setKvantumTheme(value),
+            iconTheme: value => setIconTheme(value),
+            cursor: value => setCursor(value, cursorSize),
+            cursorSize: value => setCursor(cursorTheme, value),
+            font: value => setFont(value, fontSize),
+            fontSize: value => setFont(font, value),
+            monoFont: value => setMonoFont(value, monoSize),
+            monoSize: value => setMonoFont(monoFont, value),
+            // Back to its own font (or the shared one), at the size it had then
+            qtFont: value => setQtFont(value, originals.qtFontSize ?? (qtFontSize || fontSize)),
+            qtFontSize: value => setQtFont(qtFont, value),
+            portalDialogs: value => setPortalDialogs(value)
+        };
+        // Not `setters[key]?.(…)`: an optional call on a subscript crashes Qt's compiler
+        const setter = setters[key];
+        if (setter)
+            setter(originals[key]);
     }
 
     // What's installed: read when first needed (Settings › Appearance, a preset), not at every
@@ -163,7 +138,7 @@ Singleton {
 
     // The shell's icons for its next start, in Hyprland's environment (see setIconTheme)
     function setIconEnv(name: string): void {
-        Quickshell.execDetached(["hyprctl", "eval", `hl.env("QS_ICON_THEME", ${Exec.lua(name)})`]);
+        HyprLua.run(`hl.env("QS_ICON_THEME", ${Exec.lua(name)})`);
     }
 
     // GTK 3 or Qt set to something else than the choices above (as nwg-look and qt6ct allow);
@@ -449,7 +424,7 @@ Singleton {
     // following the icon theme
     Component.onCompleted: {
         // Kvantum Manager makes this on first use
-        Exec.run(`mkdir -p ${Exec.quote(configDir + "/Kvantum")}`);
+        Exec.run(`mkdir -p ${Exec.quote(`${Exec.configDir}/Kvantum`)}`);
         query.running = true;
     }
 
@@ -553,7 +528,7 @@ Singleton {
     // it with only the changed line
     FileView {
         id: gtk3
-        path: `${root.configDir}/gtk-3.0/settings.ini`
+        path: `${Exec.configDir}/gtk-3.0/settings.ini`
         blockLoading: true
         printErrors: false
         onLoaded: root.checkMatch()
@@ -561,14 +536,14 @@ Singleton {
 
     FileView {
         id: gtk4
-        path: `${root.configDir}/gtk-4.0/settings.ini`
+        path: `${Exec.configDir}/gtk-4.0/settings.ini`
         blockLoading: true
         printErrors: false
     }
 
     FileView {
         id: qt6ct
-        path: `${root.configDir}/qt6ct/qt6ct.conf`
+        path: `${Exec.configDir}/qt6ct/qt6ct.conf`
         blockLoading: true
         printErrors: false
         onLoaded: {
@@ -580,7 +555,7 @@ Singleton {
 
     FileView {
         id: kvantum
-        path: `${root.configDir}/Kvantum/kvantum.kvconfig`
+        path: `${Exec.configDir}/Kvantum/kvantum.kvconfig`
         blockLoading: true
         printErrors: false
         onLoaded: root.kvantumTheme = root.ini(text(), "General", "theme")
@@ -591,24 +566,12 @@ Singleton {
         path: Quickshell.statePath("appearance-originals.json")
         blocking: true
         indent: 2
-        onRead: stored => {
-            const loaded = Object.assign({}, stored);
-            // Saved before sizes were settings of their own: { theme|family, size } pairs
-            const pairs = { cursor: ["theme", "cursorSize"], font: ["family", "fontSize"], monoFont: ["family", "monoSize"], qtFont: ["family", "qtFontSize"] };
-            for (const key in pairs) {
-                const value = loaded[key];
-                if (value !== null && typeof value === "object") {
-                    loaded[key] = value[pairs[key][0]];
-                    loaded[pairs[key][1]] = value.size;
-                }
-            }
-            root.originals = loaded;
-        }
+        onRead: stored => root.originals = stored
     }
 
     FileView {
         id: hyprEnv
-        path: `${root.configDir}/hypr/appearance.lua`
+        path: `${Exec.configDir}/hypr/appearance.lua`
         printErrors: false
     }
 }

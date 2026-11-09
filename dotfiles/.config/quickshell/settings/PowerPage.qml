@@ -14,6 +14,8 @@ Column {
     // Choices for a timeout, in seconds; 0 = never
     readonly property var durations: [0, 60, 120, 180, 300, 600, 900, 1200, 1800, 2700, 3600, 5400, 7200, 10800, 18000]
     readonly property bool battery: Battery.present
+    // The lid's and low battery's actions, by the name they're saved as
+    readonly property var actionLabels: ({ "screen-off": "Screen off", suspend: "Suspend", lock: "Lock", poweroff: "Power off", nothing: "Nothing" })
     property bool profilesAvailable: false
 
     function formatDuration(seconds: int): string {
@@ -106,7 +108,7 @@ Column {
             setting: "lidAction"
             label: "When the lid closes"
             choices: ["suspend", "lock", "nothing"]
-            format: action => ({ suspend: "Suspend", lock: "Lock", nothing: "Nothing" })[action]
+            format: action => root.actionLabels[action]
         }
 
         ChoiceRow {
@@ -114,7 +116,7 @@ Column {
             label: "With another screen connected"
             description: "Screen off keeps working on the other screen with the laptop closed."
             choices: ["screen-off", "suspend", "lock", "nothing"]
-            format: action => ({ "screen-off": "Screen off", suspend: "Suspend", lock: "Lock", nothing: "Nothing" })[action]
+            format: action => root.actionLabels[action]
         }
     }
 
@@ -125,7 +127,7 @@ Column {
         // The warning always comes before the critical level: each offers only the levels on
         // its side of the other, and ↺ stops short of it too
         LevelPicker {
-            stateKey: "picker:battery:warn"
+            stateKey: "battery:warn"
             changed: !ShellSettings.isDefault("batteryWarn")
             onReset: ShellSettings.batteryWarn = Math.max(ShellSettings.defaults.batteryWarn, ShellSettings.batteryCritical + 1)
             label: "Warn at"
@@ -136,7 +138,7 @@ Column {
         }
 
         LevelPicker {
-            stateKey: "picker:battery:critical"
+            stateKey: "battery:critical"
             changed: !ShellSettings.isDefault("batteryCritical")
             onReset: ShellSettings.batteryCritical = Math.min(ShellSettings.defaults.batteryCritical, ShellSettings.batteryWarn - 1)
             label: "Critical at"
@@ -150,12 +152,12 @@ Column {
             label: "Then"
             description: "What happens at the critical level, before the battery runs out."
             choices: ["nothing", "suspend", "poweroff"]
-            format: action => ({ nothing: "Nothing", suspend: "Suspend", poweroff: "Power off" })[action]
+            format: action => root.actionLabels[action]
         }
     }
 
-    // A timeout on battery and plugged in, each a picker opening its list below the row (one
-    // at a time); ↺ when either differs from hypridle.conf
+    // A timeout on battery and plugged in, each a picker opening the row's list below it for
+    // its power source; ↺ when either differs from hypridle.conf
     component IdleRow: Column {
         id: idleRow
 
@@ -176,31 +178,20 @@ Column {
 
                 IdlePicker {
                     visible: root.battery
-                    kind: idleRow.kind
                     power: "battery"
-                    list: batteryList
-                    other: acList
+                    list: durationList
                 }
 
                 IdlePicker {
-                    kind: idleRow.kind
                     power: "ac"
-                    list: acList
-                    other: batteryList
+                    list: durationList
                 }
             }
         }
 
         DurationList {
-            id: batteryList
+            id: durationList
             kind: idleRow.kind
-            power: "battery"
-        }
-
-        DurationList {
-            id: acList
-            kind: idleRow.kind
-            power: "ac"
         }
     }
 
@@ -218,26 +209,31 @@ Column {
         onChosen: item => levelPicker.picked(item.level)
     }
 
-    // The timeout for one kind and power source
+    // The timeout for one power source, showing the row's list for it: a click on the other
+    // source's picker switches the open list over
     component IdlePicker: PickerButton {
-        property string kind
         property string power
-        property DropdownList list
-        property DropdownList other
+        property DurationList list
 
         width: 120
-        label: root.formatDuration(IdleSettings.get(kind, power))
-        open: list.expanded
+        label: root.formatDuration(IdleSettings.get(list.kind, power))
+        open: list.expanded && list.power === power
         onClicked: {
-            other.setExpanded(false);
-            list.toggle();
+            const opening = !open;
+            list.power = power;
+            list.setExpanded(opening);
+            // Switching sources while open doesn't reopen it, which is what scrolls to the
+            // selected choice
+            if (opening)
+                Qt.callLater(list.scrollToSelected);
         }
     }
 
-    // The choices, plus the current and default values if they aren't among them
+    // The choices for one kind and power source, plus the current and default values if they
+    // aren't among them
     component DurationList: DropdownList {
         property string kind
-        property string power
+        property string power: "ac"
         readonly property int current: IdleSettings.get(kind, power)
         readonly property int byDefault: IdleSettings.defaults[kind]?.[power] ?? -1
 

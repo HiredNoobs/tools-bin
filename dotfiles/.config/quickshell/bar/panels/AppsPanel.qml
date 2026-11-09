@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell.Services.SystemTray
-import qs
 import qs.components
 import qs.services
 

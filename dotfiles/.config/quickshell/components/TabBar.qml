@@ -11,6 +11,7 @@ Item {
     property var tabs: []
     property string current: ""
     readonly property int currentIndex: Math.max(0, tabs.findIndex(t => t.name === current))
+    readonly property real tabWidth: width / tabs.length
 
     signal tabRequested(string name)
 
@@ -28,7 +29,7 @@ Item {
                 required property var modelData
                 readonly property bool current: modelData.name === root.current
 
-                width: root.width / root.tabs.length
+                width: root.tabWidth
                 height: 32
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
@@ -70,8 +71,8 @@ Item {
 
     Rectangle {
         anchors.bottom: parent.bottom
-        x: root.currentIndex * (root.width / root.tabs.length) + 12
-        width: root.width / root.tabs.length - 24
+        x: root.currentIndex * root.tabWidth + 12
+        width: root.tabWidth - 24
         height: 2
         radius: 1
         color: Theme.accent

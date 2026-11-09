@@ -8,19 +8,20 @@ import qs.bar.panels
 import qs.components
 import qs.launcher
 
-// The bar plus the drop-down panel area below it. The window is taller than the bar,
-// but only the bar, the open panel and notification popups take input (see `mask`).
+// The bar plus the drop-down panel area below it. The window is taller than the bar, but only
+// the bar, the open panel, notification popups and the display confirmation take input (see
+// `mask`).
 PanelWindow {
     id: root
 
     required property ShellScreen modelData
 
-    // Open panel name ("" when closed) and the bar item it opened from
+    // The open panel's name, "" when closed
     property string openPanel: ""
 
     function togglePanel(name: string, item: Item): void {
         if (openPanel === name) {
-            openPanel = "";
+            closePanel();
             return;
         }
         panelHost.anchorItem = item;
@@ -31,47 +32,37 @@ PanelWindow {
         openPanel = "";
     }
 
-    // Right-hand icons: their own panel, or (Theme.controlCentre) the control centre at their tab.
-    // The control centre anchors to the whole icon group so it doesn't shift between icons.
-    readonly property var rightPanels: ["apps", "drives", "audio", "connectivity", "display", "notifications"]
+    // The tabbed panels' tabs, kept while the shell runs: `systemTab` for the system panel and
+    // `controlTab` for the control centre. The Arch button opens the system panel on the last
+    // tab used, Super+Esc on Power.
+    property string systemTab: "system"
     property string controlTab: "notifications"
 
+    // Shows `tab` of a tabbed panel (`<panel>Tab` above), opening the panel from `item` if it's
+    // closed. It closes instead when that tab is already showing, or with `toggle` on any tab.
+    function toggleTab(panel: string, tab: string, item: Item, toggle: bool): void {
+        const tabProperty = `${panel}Tab`;
+        if (openPanel === panel && (toggle || root[tabProperty] === tab)) {
+            closePanel();
+            return;
+        }
+        root[tabProperty] = tab;
+        if (openPanel !== panel)
+            togglePanel(panel, item);
+    }
+
+    // The right-hand icons open their own panel, or with Theme.controlCentre their tab of the
+    // control centre, which hangs from the whole icon group so it doesn't shift between icons
     function openRight(name: string, item: Item): void {
-        if (!Theme.controlCentre) {
+        if (Theme.controlCentre)
+            toggleTab("control", name, rightGroup, false);
+        else
             togglePanel(name, item);
-            return;
-        }
-        if (openPanel === "control" && controlTab === name) {
-            openPanel = "";
-            return;
-        }
-        controlTab = name;
-        if (openPanel !== "control") {
-            panelHost.anchorItem = rightGroup;
-            openPanel = "control";
-        }
     }
 
     // Whether a right-hand icon's panel or tab is showing
     function isOpen(name: string): bool {
         return Theme.controlCentre ? openPanel === "control" && controlTab === name : openPanel === name;
-    }
-
-    // The system panel's tab, kept while the shell runs. The Arch button opens it on the last
-    // tab used, Super+Esc on Power (a second Super+Esc closes it, from another tab it switches
-    // to Power)
-    property string systemTab: "system"
-
-    function openSystem(tab: string, toggle: bool): void {
-        if (openPanel === "system" && (toggle || systemTab === tab)) {
-            openPanel = "";
-            return;
-        }
-        systemTab = tab;
-        if (openPanel !== "system") {
-            panelHost.anchorItem = arch;
-            openPanel = "system";
-        }
     }
 
     // For opening a panel without clicking (IPC)
@@ -91,10 +82,10 @@ PanelWindow {
             "wallpaper": clock
         };
         if (name === "system")
-            openSystem(systemTab, true);
+            toggleTab("system", systemTab, arch, true);
         else if (name === "power")
-            openSystem(name, false);
-        else if (rightPanels.includes(name))
+            toggleTab("system", "power", arch, false);
+        else if (anchors[name]?.parent === rightGroup)
             openRight(name, anchors[name]);
         else if (anchors[name])
             togglePanel(name, anchors[name]);
@@ -107,7 +98,7 @@ PanelWindow {
         right: true
     }
     margins {
-        top: 7
+        top: Theme.barTopMargin
         left: 10
         right: 10
     }
@@ -165,7 +156,7 @@ PanelWindow {
             Arch {
                 id: arch
                 active: root.openPanel === "system"
-                onLeftClicked: root.openSystem(root.systemTab, true)
+                onLeftClicked: root.toggleTab("system", root.systemTab, arch, true)
             }
 
             Workspaces {
@@ -176,7 +167,7 @@ PanelWindow {
             NowPlaying {
                 id: nowPlaying
                 active: root.openPanel === "media"
-                onLeftClicked: root.togglePanel("media", this)
+                onLeftClicked: root.togglePanel("media", nowPlaying)
             }
         }
 
@@ -184,7 +175,7 @@ PanelWindow {
             id: clock
             anchors.horizontalCenter: parent.horizontalCenter
             active: root.openPanel === "calendar"
-            onLeftClicked: root.togglePanel("calendar", this)
+            onLeftClicked: root.togglePanel("calendar", clock)
         }
 
         // Apps, drives, sound, connectivity, display, notifications
@@ -198,37 +189,37 @@ PanelWindow {
                 id: apps
                 slotWidth: 30
                 active: root.isOpen("apps")
-                onLeftClicked: root.openRight("apps", this)
+                onLeftClicked: root.openRight("apps", apps)
             }
             Drives {
                 id: drives
                 slotWidth: 30
                 active: root.isOpen("drives")
-                onLeftClicked: root.openRight("drives", this)
+                onLeftClicked: root.openRight("drives", drives)
             }
             Audio {
                 id: speaker
                 slotWidth: 30
                 active: root.isOpen("audio")
-                onLeftClicked: root.openRight("audio", this)
+                onLeftClicked: root.openRight("audio", speaker)
             }
             Connectivity {
                 id: connectivity
                 slotWidth: 30
                 active: root.isOpen("connectivity")
-                onLeftClicked: root.openRight("connectivity", this)
+                onLeftClicked: root.openRight("connectivity", connectivity)
             }
             Backlight {
                 id: backlight
                 slotWidth: 30
                 active: root.isOpen("display")
-                onLeftClicked: root.openRight("display", this)
+                onLeftClicked: root.openRight("display", backlight)
             }
             Notifications {
                 id: bell
                 slotWidth: 30
                 active: root.isOpen("notifications")
-                onLeftClicked: root.openRight("notifications", this)
+                onLeftClicked: root.openRight("notifications", bell)
             }
         }
     }

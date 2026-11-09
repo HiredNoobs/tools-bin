@@ -117,13 +117,13 @@ Singleton {
                 console.warn("Bluetooth agent: keeps stopping, not started again (pairing needs python-dbus and python-gobject)");
                 return;
             }
-            restart.interval = 5000 * Math.pow(2, Math.max(0, root.quickExits - 1));
-            restart.restart();
+            restartTimer.interval = 5000 * Math.pow(2, Math.max(0, root.quickExits - 1));
+            restartTimer.restart();
         }
     }
 
     Timer {
-        id: restart
+        id: restartTimer
         interval: 5000
         onTriggered: agent.running = true
     }

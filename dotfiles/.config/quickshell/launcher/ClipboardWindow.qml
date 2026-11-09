@@ -34,9 +34,9 @@ PanelWindow {
 
     screen: Screens.byName(targetScreen)
     visible: open
-    // Attached: straight under the bar (Bar.qml's top margin plus its height); floating: centred
+    // Attached: straight under the bar; floating: centred
     anchors.top: attached
-    margins.top: attached ? 7 + Theme.barHeight : 0
+    margins.top: attached ? Theme.barTopMargin + Theme.barHeight : 0
     implicitWidth: (content.item?.implicitWidth ?? 0) + 2 * Theme.panelPadding + 2 * fillet
     implicitHeight: Math.min((content.item?.implicitHeight ?? 0) + 2 * Theme.panelPadding, Theme.panelMaxHeight)
     exclusionMode: ExclusionMode.Ignore

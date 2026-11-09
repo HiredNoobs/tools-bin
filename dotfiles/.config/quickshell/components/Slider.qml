@@ -11,7 +11,6 @@ Item {
     property real from: 0
     property real to: 1
     property real scrollStep: 0.02
-    property bool enabled: true
     property bool moveOnRelease: false
 
     signal moved(real value)
@@ -24,6 +23,14 @@ Item {
 
     function valueAt(x: real): real {
         return from + (to - from) * Math.max(0, Math.min(1, x / width));
+    }
+
+    // A press or drag at `x`: the slider follows it, and emits `moved` unless that waits for the
+    // release
+    function dragTo(x: real) {
+        dragValue = valueAt(x);
+        if (!moveOnRelease)
+            moved(dragValue);
     }
 
     implicitWidth: 200
@@ -62,22 +69,14 @@ Item {
     MouseArea {
         id: mouse
         anchors.fill: parent
-        enabled: root.enabled
         hoverEnabled: true
         preventStealing: true
         cursorShape: Qt.PointingHandCursor
 
-        onPressed: event => {
-            root.dragValue = root.valueAt(event.x);
-            if (!root.moveOnRelease)
-                root.moved(root.dragValue);
-        }
+        onPressed: event => root.dragTo(event.x)
         onPositionChanged: event => {
-            if (!pressed)
-                return;
-            root.dragValue = root.valueAt(event.x);
-            if (!root.moveOnRelease)
-                root.moved(root.dragValue);
+            if (pressed)
+                root.dragTo(event.x);
         }
         onReleased: {
             if (root.moveOnRelease)

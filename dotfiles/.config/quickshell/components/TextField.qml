@@ -24,7 +24,7 @@ Rectangle {
     implicitHeight: 34
     radius: 8
     color: Theme.surface
-    border.width: !valid ? 1 : input.activeFocus ? 1 : 0
+    border.width: !valid || input.activeFocus ? 1 : 0
     border.color: !valid ? Theme.critical : Theme.accent
 
     TextInput {

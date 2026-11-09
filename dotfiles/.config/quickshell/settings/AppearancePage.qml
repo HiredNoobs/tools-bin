@@ -49,26 +49,22 @@ Column {
             Repeater {
                 model: Presets.presets
 
-                Rectangle {
+                Tile {
                     id: presetTile
 
                     required property var modelData
-                    readonly property bool current: Presets.isCurrent(modelData)
                     // The wallpaper's scheme shows the one in use only while it's in use
                     readonly property var scheme: modelData.colours === "wallpaper" ? (ShellSettings.colourSource === "wallpaper" ? ColourScheme.current : null) : ColourScheme.palettes[modelData.colours]
 
                     width: 150
                     height: 84
-                    radius: Theme.radius
-                    color: presetMouse.containsMouse ? Theme.surfaceHover : Theme.surface
-                    border.width: current ? 2 : 0
-                    border.color: Theme.accent
+                    label: modelData.label
+                    selected: Presets.isCurrent(modelData)
+                    onClicked: Presets.apply(modelData)
 
                     // Background with the text and accent on it, and four of the terminal's colours
                     Rectangle {
-                        x: 10
-                        y: 10
-                        width: parent.width - 20
+                        width: parent.width
                         height: 38
                         radius: 6
                         color: presetTile.scheme?.background ?? Theme.surface
@@ -100,23 +96,6 @@ Column {
                             }
                         }
                     }
-
-                    PanelText {
-                        x: 10
-                        y: 56
-                        width: parent.width - 20
-                        elide: Text.ElideRight
-                        text: (presetTile.current ? "\u{F012C} " : "") + presetTile.modelData.label
-                        color: presetTile.current ? Theme.accent : Theme.text
-                    }
-
-                    MouseArea {
-                        id: presetMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: Presets.apply(presetTile.modelData)
-                    }
                 }
             }
         }
@@ -131,10 +110,9 @@ Column {
     SettingsGroup {
         title: "Style"
 
-        ChoiceRow {
+        AppearanceChoice {
+            key: "dark"
             label: "Mode"
-            changed: Appearance.changed("dark")
-            onReset: Appearance.revert("dark")
             description: "Also switches the themes below to their dark or light version, where they have one."
             choices: [true, false]
             current: Appearance.dark
@@ -143,9 +121,8 @@ Column {
         }
 
         ListPicker {
+            key: "gtkTheme"
             label: "GTK apps"
-            changed: Appearance.changed("gtkTheme")
-            onReset: Appearance.revert("gtkTheme")
             description: "Theme for GTK apps (Firefox, file choosers, most of the desktop)."
             choices: Appearance.gtkThemes
             current: Appearance.gtkTheme
@@ -153,9 +130,8 @@ Column {
         }
 
         ListPicker {
+            key: "kvantumTheme"
             label: "Qt apps"
-            changed: Appearance.changed("kvantumTheme")
-            onReset: Appearance.revert("kvantumTheme")
             description: "Kvantum theme for Qt apps. They pick it up when next opened."
             choices: Appearance.kvantumThemes
             current: Appearance.kvantumTheme
@@ -168,9 +144,8 @@ Column {
         title: "Icons and cursor"
 
         GalleryPicker {
+            key: "iconTheme"
             label: "Icons"
-            changed: Appearance.changed("iconTheme")
-            onReset: Appearance.revert("iconTheme")
             choices: Appearance.iconThemes
             current: Appearance.iconTheme
             pictures: name => Appearance.iconPreviews[name] ?? []
@@ -179,10 +154,9 @@ Column {
 
         // Each on a dark and a light background, as a cursor has to show up on both
         GalleryPicker {
+            key: "cursor"
             label: "Cursor"
             description: "The arrow, text beam and hand, on dark and light."
-            changed: Appearance.changed("cursor")
-            onReset: Appearance.revert("cursor")
             choices: Appearance.cursorThemes
             current: Appearance.cursorTheme
             cursors: true
@@ -194,10 +168,9 @@ Column {
             onPicked: value => Appearance.setCursor(value, Appearance.cursorSize)
         }
 
-        ChoiceRow {
+        AppearanceChoice {
+            key: "cursorSize"
             label: "Cursor size"
-            changed: Appearance.changed("cursorSize")
-            onReset: Appearance.revert("cursorSize")
             choices: [24, 32, 40, 48]
             current: Appearance.cursorSize
             onChosen: size => Appearance.setCursor(Appearance.cursorTheme, size)
@@ -208,48 +181,45 @@ Column {
         title: "Fonts"
 
         ListPicker {
+            key: "font"
             label: "Interface"
-            changed: Appearance.changed("font")
-            onReset: Appearance.revert("font")
             choices: Appearance.fonts
             current: Appearance.font
             onPicked: value => Appearance.setFont(value, Appearance.fontSize)
         }
 
-        ChoiceRow {
+        AppearanceChoice {
+            key: "fontSize"
             sub: true
             label: "Size"
-            changed: Appearance.changed("fontSize")
-            onReset: Appearance.revert("fontSize")
             choices: [9, 10, 11, 12, 13, 14]
             current: Appearance.fontSize
             onChosen: size => Appearance.setFont(Appearance.font, size)
         }
 
         ListPicker {
+            key: "monoFont"
             label: "Monospace"
-            changed: Appearance.changed("monoFont")
-            onReset: Appearance.revert("monoFont")
             description: "For terminals and code."
             choices: Appearance.monoFonts
             current: Appearance.monoFont
             onPicked: value => Appearance.setMonoFont(value, Appearance.monoSize)
         }
 
-        ChoiceRow {
+        AppearanceChoice {
+            key: "monoSize"
             sub: true
             label: "Size"
-            changed: Appearance.changed("monoSize")
-            onReset: Appearance.revert("monoSize")
             choices: [9, 10, 11, 12, 13, 14]
             current: Appearance.monoSize
             onChosen: size => Appearance.setMonoFont(Appearance.monoFont, size)
         }
 
-        // Qt sizes fonts differently, so it can have its own: the rows below show while it does
+        // Qt sizes fonts differently, so it can have its own: the rows below show while it does,
+        // and the ↺ is then on the font's row rather than here
         ToggleRow {
             label: "Qt apps use the interface font"
-            changed: Appearance.changed("qtFont")
+            changed: Appearance.qtFont === "" && Appearance.changed("qtFont")
             onReset: Appearance.revert("qtFont")
             description: Appearance.qtFont === "" ? "Off gives them their own, as Qt sizes fonts a little differently." : `Their own for now: ${Appearance.qtFont} ${Appearance.qtFontSize}.`
             checked: Appearance.qtFont === ""
@@ -258,21 +228,19 @@ Column {
 
         ListPicker {
             visible: Appearance.qtFont !== ""
+            key: "qtFont"
             sub: true
             label: "Qt font"
-            changed: Appearance.changed("qtFont")
-            onReset: Appearance.revert("qtFont")
             choices: Appearance.fonts
             current: Appearance.qtFont
             onPicked: value => Appearance.setQtFont(value, Appearance.qtFontSize)
         }
 
-        ChoiceRow {
+        AppearanceChoice {
             visible: Appearance.qtFont !== ""
+            key: "qtFontSize"
             sub: true
             label: "Qt font size"
-            changed: Appearance.changed("qtFontSize")
-            onReset: Appearance.revert("qtFontSize")
             choices: [9, 10, 11, 12, 13, 14]
             current: Appearance.qtFontSize
             onChosen: size => Appearance.setQtFont(Appearance.qtFont, size)
@@ -287,9 +255,10 @@ Column {
             changed: !ShellSettings.isDefault("colourSource")
             onReset: ShellSettings.reset("colourSource")
             description: "Used by the shell, kitty, window borders and the lock and login screens. From the wallpaper, it changes with it."
-            choices: ColourScheme.sources.map(source => ColourScheme.label(source))
-            current: ColourScheme.label(ShellSettings.colourSource)
-            onPicked: value => ShellSettings.colourSource = ColourScheme.sources.find(source => ColourScheme.label(source) === value)
+            choices: ColourScheme.sources
+            current: ShellSettings.colourSource
+            format: source => ColourScheme.label(source)
+            onPicked: source => ShellSettings.colourSource = source
         }
 
         // The scheme: background, text, then the terminal's colours; spaced from the divider
@@ -447,30 +416,50 @@ Column {
         }
     }
 
-    // A setting picked from a list that opens below the row, with a search box for long lists
+    // A ChoiceRow for one of Appearance's settings (`key`, see Appearance.originals): ↺ once
+    // it's been changed here puts back what it was before
+    component AppearanceChoice: ChoiceRow {
+        property string key
+
+        changed: Appearance.changed(key)
+        onReset: Appearance.revert(key)
+    }
+
+    // A setting picked from a list that opens below the row, with a search box for long lists.
+    // With `key`, ↺ is the Appearance setting's (like AppearanceChoice); otherwise the owner sets
+    // `changed` and handles `reset`.
     component ListPicker: DropdownRow {
         id: picker
 
+        property string key: ""
         property var choices: []
         property string current
         property string placeholder: "Default"
+        // How a choice shows
+        property var format: choice => choice
         signal picked(string value)
 
-        buttonLabel: current || placeholder
-        stateKey: `picker:appearance:${label}`
+        buttonLabel: current !== "" ? format(current) : placeholder
+        stateKey: `appearance:${label}`
         searchable: choices.length > 15
-        items: (query === "" ? choices : choices.filter(c => c.toLowerCase().includes(query)))
+        items: (query === "" ? choices : choices.filter(c => picker.format(c).toLowerCase().includes(query)))
             .slice(0, 200)
-            .map(choice => ({ label: choice, selected: choice === picker.current, value: choice }))
+            .map(choice => ({ label: picker.format(choice), selected: choice === picker.current, value: choice }))
+        changed: key !== "" && Appearance.changed(key)
+        onReset: {
+            if (key !== "")
+                Appearance.revert(key);
+        }
         onChosen: item => picker.picked(item.value)
     }
 
-    // Like ListPicker, but the choices open as tiles with pictures of each (`pictures` gives a
-    // choice's image files); the current one's pictures also show beside the button. `cursors`
-    // shows each picture on a dark and a light background.
+    // Like ListPicker for an Appearance setting (`key`), but the choices open as tiles with
+    // pictures of each (`pictures` gives a choice's image files); the current one's pictures
+    // also show beside the button. `cursors` shows each picture on a dark and a light background.
     component GalleryPicker: Column {
         id: gallery
 
+        property string key
         property string label
         property string description: ""
         property var choices: []
@@ -479,9 +468,7 @@ Column {
         property bool cursors: false
         // How a choice's name shows
         property var format: name => name
-        property bool changed: false
         signal picked(string value)
-        signal reset
 
         // Open or not kept like DropdownRow's (it comes back after a restart)
         readonly property string stateKey: `picker:appearance:${label}`
@@ -492,8 +479,8 @@ Column {
         SettingRow {
             label: gallery.label
             description: gallery.description
-            changed: gallery.changed
-            onReset: gallery.reset()
+            changed: Appearance.changed(gallery.key)
+            onReset: Appearance.revert(gallery.key)
 
             Row {
                 spacing: 12
@@ -539,33 +526,26 @@ Column {
             Repeater {
                 model: gallery.open ? gallery.choices : []
 
-                Rectangle {
-                    id: tile
+                Tile {
+                    id: galleryTile
 
                     required property string modelData
-                    readonly property bool selected: modelData === gallery.current
                     readonly property var shown: gallery.pictures(modelData)
 
                     width: 200
                     height: 96
-                    radius: Theme.radius
-                    color: tileMouse.containsMouse ? Theme.surfaceHover : Theme.surface
-                    border.width: selected ? 2 : 0
-                    border.color: Theme.accent
+                    label: gallery.format(modelData)
+                    selected: modelData === gallery.current
+                    onClicked: gallery.picked(modelData)
 
                     // Icons in a row; cursors twice, on dark then light
                     Column {
-                        x: 10
-                        y: 10
-                        width: parent.width - 20
-                        spacing: 0
+                        width: parent.width
 
                         Repeater {
                             model: gallery.cursors ? ["#1e1e1e", "#f2f2f2"] : [""]
 
                             Rectangle {
-                                id: strip
-
                                 required property string modelData
 
                                 width: parent.width
@@ -578,7 +558,7 @@ Column {
                                     spacing: gallery.cursors ? 22 : 6
 
                                     Repeater {
-                                        model: tile.shown
+                                        model: galleryTile.shown
 
                                         Image {
                                             required property string modelData
@@ -596,30 +576,53 @@ Column {
                         }
 
                         PanelText {
-                            visible: tile.shown.length === 0
+                            visible: galleryTile.shown.length === 0
                             text: Object.keys(gallery.cursors ? Appearance.cursorPreviews : Appearance.iconPreviews).length === 0 ? "Loading…" : "No preview"
                             dim: true
                         }
                     }
-
-                    PanelText {
-                        x: 10
-                        y: 68
-                        width: parent.width - 20
-                        elide: Text.ElideRight
-                        text: (tile.selected ? "\u{F012C} " : "") + gallery.format(tile.modelData)
-                        color: tile.selected ? Theme.accent : Theme.text
-                    }
-
-                    MouseArea {
-                        id: tileMouse
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: gallery.picked(tile.modelData)
-                    }
                 }
             }
+        }
+    }
+
+    // A choice shown as a tile: a picture (whatever is put inside) over its name, ringed and
+    // ticked while it's the one in use
+    component Tile: Rectangle {
+        id: tile
+
+        property string label
+        property bool selected: false
+        default property alias picture: pictureArea.data
+        signal clicked
+
+        radius: Theme.radius
+        color: tileMouse.containsMouse ? Theme.surfaceHover : Theme.surface
+        border.width: selected ? 2 : 0
+        border.color: Theme.accent
+
+        Item {
+            id: pictureArea
+            x: 10
+            y: 10
+            width: parent.width - 20
+        }
+
+        PanelText {
+            x: 10
+            y: parent.height - 28
+            width: parent.width - 20
+            elide: Text.ElideRight
+            text: (tile.selected ? "\u{F012C} " : "") + tile.label
+            color: tile.selected ? Theme.accent : Theme.text
+        }
+
+        MouseArea {
+            id: tileMouse
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: tile.clicked()
         }
     }
 }

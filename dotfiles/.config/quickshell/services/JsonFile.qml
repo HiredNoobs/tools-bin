@@ -16,23 +16,17 @@ Scope {
     property int indent: 0
     // Read before anything else happens (e.g. state needed at start)
     property bool blocking: false
-    // What it holds: as last read or saved
-    property var value: fallback
     property bool loaded: false
     property bool failed: false
 
     signal read(var stored)
 
-    function save(newValue: var): bool {
-        value = newValue;
-        if (!loaded || failed)
-            return false;
-        file.setText(indent > 0 ? JSON.stringify(newValue, null, indent) : JSON.stringify(newValue));
-        return true;
+    function save(value: var): void {
+        if (loaded && !failed)
+            file.setText(JSON.stringify(value, null, indent));
     }
 
     function received(stored: var): void {
-        value = stored;
         loaded = true;
         root.read(stored);
     }

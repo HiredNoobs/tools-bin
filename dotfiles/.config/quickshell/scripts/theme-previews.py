@@ -7,6 +7,7 @@ are the arrow, text beam and hand taken out of each theme's X cursor files into 
 ~/.cache/quickshell/theme-previews (made again only when the theme's file is newer).
 """
 
+import functools
 import json
 import os
 import re
@@ -51,10 +52,9 @@ def inherits(name):
     return []
 
 
-# --- Icons
-
-_indexes = {}
-
+# -----------------------------------------------------
+# Icons
+# -----------------------------------------------------
 
 def size_score(path):
     """Lower is better: scalable, then the size nearest 48 (larger first)."""
@@ -67,10 +67,9 @@ def size_score(path):
     return abs(size - WANTED_SIZE) + (0.5 if size < WANTED_SIZE else 0)
 
 
+@functools.cache
 def index(theme):
     """Icon name -> best file, for one theme (not what it inherits)."""
-    if theme in _indexes:
-        return _indexes[theme]
     best = {}
     for d in theme_dirs(theme):
         for root, _, files in os.walk(d, followlinks=True):
@@ -84,8 +83,7 @@ def index(theme):
                 score = size_score(path)
                 if stem not in best or score < best[stem][0]:
                     best[stem] = (score, path)
-    _indexes[theme] = {name: path for name, (_, path) in best.items()}
-    return _indexes[theme]
+    return {name: path for name, (_, path) in best.items()}
 
 
 def lookup(theme, names, seen=None):
@@ -105,7 +103,9 @@ def lookup(theme, names, seen=None):
     return None
 
 
-# --- Cursors
+# -----------------------------------------------------
+# Cursors
+# -----------------------------------------------------
 
 def read_xcursor(path):
     """The image nearest WANTED_SIZE in an X cursor file, as (width, height, ARGB ints)."""

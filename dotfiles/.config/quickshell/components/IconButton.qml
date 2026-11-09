@@ -7,13 +7,12 @@ PanelText {
     id: root
 
     property bool lit: false
-    property color restColour: Theme.subtext
     property real hitMargin: -4
     readonly property alias hovered: mouse.containsMouse
 
     signal clicked
 
-    color: hovered || lit ? Theme.accent : restColour
+    color: hovered || lit ? Theme.accent : Theme.subtext
 
     MouseArea {
         id: mouse

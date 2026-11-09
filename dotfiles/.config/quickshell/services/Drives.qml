@@ -23,8 +23,8 @@ Singleton {
     // Partitions seen already (by cryptPath or path), so each is only mounted when it first
     // appears: a drive's partitions can show up a moment after the drive itself
     property var known: []
-    readonly property var unmountable: ["crypto_LUKS", "BitLocker", "swap", "LVM2_member", "linux_raid_member"]
     readonly property var encryptions: ["crypto_LUKS", "BitLocker"]
+    readonly property var unmountable: [...encryptions, "swap", "LVM2_member", "linux_raid_member"]
     // The encrypted partition being unlocked (its cryptPath, "" when none)
     readonly property string unlocking: unlocker.current?.cryptPath ?? ""
 
@@ -92,17 +92,13 @@ Singleton {
             `, "sh", cryptPath],
             input: passphrase,
             done: (code, stdout, stderr) => {
-                // "Error unlocking /dev/sda1: GDBus.Error:…: Failed to activate device: Incorrect passphrase."
-                const message = stderr.trim();
-                if (message !== "")
-                    root.setError(drive.path, message.split("\n").pop().split(": ").pop());
+                if (stderr.trim() !== "")
+                    root.setError(drive.path, root.reason(stderr));
                 if (code === 0 || code === 2)
                     root.unlocked(cryptPath);
                 refreshTimer.restart();
             }
         });
-        // Not kept here (the job above has its own copy until it's written)
-        passphrase = "";
         return true;
     }
 
@@ -118,11 +114,23 @@ Singleton {
     // Opens the partition in yazi, mounting it first if needed
     function open(partition: var, drive: var): void {
         if (partition.mountpoint) {
-            Exec.floating(`kitty yazi ${Exec.quote(partition.mountpoint)}`, true);
+            showFiles(partition.mountpoint);
             return;
         }
         pendingOpen = partition.path;
         mount(partition, drive);
+    }
+
+    // A mounted partition's files in yazi, in a floating window
+    function showFiles(mountpoint: string): void {
+        Exec.floating(`kitty yazi ${Exec.quote(mountpoint)}`, true);
+    }
+
+    // The reason in udisksctl's error output: its last line, from after the last ": " if it
+    // starts with "Error" (as the mount notifications below cut it). "Error unlocking /dev/sda1:
+    // GDBus.Error:…: Failed to activate device: Incorrect passphrase." -> "Incorrect passphrase."
+    function reason(stderr: string): string {
+        return stderr.trim().split("\n").pop().replace(/^Error.*: /, "");
     }
 
     // After any action still running (one at a time, in order); a failure's reason is shown
@@ -132,10 +140,8 @@ Singleton {
             command: command,
             started: () => root.setError(drivePath, ""),
             done: (code, stdout, stderr) => {
-                const message = stderr.trim();
-                if (message !== "") {
-                    // udisksctl errors are long; the last line has the reason
-                    root.setError(drivePath, message.split("\n").pop().replace(/^Error.*?: /, ""));
+                if (stderr.trim() !== "") {
+                    root.setError(drivePath, root.reason(stderr));
                     root.pendingOpen = "";
                 }
                 refreshTimer.restart();
@@ -190,7 +196,7 @@ Singleton {
             const partition = partitionByPath(pendingOpen);
             if (partition?.mountpoint) {
                 pendingOpen = "";
-                Exec.floating(`kitty yazi ${Exec.quote(partition.mountpoint)}`, true);
+                showFiles(partition.mountpoint);
             }
         }
     }

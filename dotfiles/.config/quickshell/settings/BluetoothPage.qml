@@ -52,23 +52,10 @@ Column {
             label: "Name"
             description: "What other devices see when they look for this one."
 
-            Row {
-                spacing: 8
-
-                CommitField {
-                    id: adapterName
-                    width: 220
-                    value: root.adapter?.name ?? ""
-                    onCommitted: name => Exec.run(`busctl --system set-property org.bluez ${Exec.quote(root.adapter.dbusPath)} org.bluez.Adapter1 Alias s ${Exec.quote(name)}`)
-                }
-
-                PanelButton {
-                    anchors.verticalCenter: parent.verticalCenter
-                    visible: adapterName.edited && adapterName.text.trim() !== ""
-                    label: "Rename"
-                    highlighted: true
-                    onClicked: adapterName.commit()
-                }
+            RenameField {
+                fieldWidth: 220
+                value: root.adapter?.name ?? ""
+                onCommitted: name => Exec.run(`busctl --system set-property org.bluez ${Exec.quote(root.adapter.dbusPath)} org.bluez.Adapter1 Alias s ${Exec.quote(name)}`)
             }
         }
 
@@ -157,7 +144,6 @@ Column {
 
             PanelButton {
                 enabled: !block.busy && root.on
-                opacity: enabled ? 1 : 0.4
                 label: block.device.connected ? "Disconnect" : "Connect"
                 onClicked: block.device.connected ? block.device.disconnect() : block.device.connect()
             }
@@ -192,23 +178,10 @@ Column {
                 label: "Name"
                 description: block.device.deviceName !== block.device.name ? `Calls itself "${block.device.deviceName}"` : ""
 
-                Row {
-                    spacing: 8
-
-                    CommitField {
-                        id: deviceName
-                        width: 200
-                        value: block.device.name
-                        onCommitted: name => block.device.name = name
-                    }
-
-                    PanelButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: deviceName.edited && deviceName.text.trim() !== ""
-                        label: "Rename"
-                        highlighted: true
-                        onClicked: deviceName.commit()
-                    }
+                RenameField {
+                    fieldWidth: 200
+                    value: block.device.name
+                    onCommitted: name => block.device.name = name
                 }
             }
 
@@ -226,6 +199,30 @@ Column {
                     onConfirmed: block.device.forget()
                 }
             }
+        }
+    }
+
+    // A name box with a Rename button that shows once it's been edited; Enter saves it too
+    component RenameField: Row {
+        id: rename
+
+        property alias value: field.value
+        property alias fieldWidth: field.width
+        signal committed(string name)
+
+        spacing: 8
+
+        CommitField {
+            id: field
+            onCommitted: name => rename.committed(name)
+        }
+
+        PanelButton {
+            anchors.verticalCenter: parent.verticalCenter
+            visible: field.edited && field.text.trim() !== ""
+            label: "Rename"
+            highlighted: true
+            onClicked: field.commit()
         }
     }
 }

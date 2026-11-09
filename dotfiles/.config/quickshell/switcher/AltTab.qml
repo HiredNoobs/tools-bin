@@ -31,8 +31,7 @@ PanelWindow {
         // seeing Alt released (the switcher saw it instead)
         if (id !== session || !active)
             begin(id);
-        if (entries.length > 1)
-            selected = (selected + delta + entries.length) % entries.length;
+        move(delta);
         if (pendingCommit === id) {
             pendingCommit = -1;
             commit(id);
@@ -44,11 +43,17 @@ PanelWindow {
             pendingCommit = id;
             return;
         }
-        go(entries[selected]?.id);
+        goSelected();
     }
 
-    function cancel(): void {
-        finish();
+    // The next or previous entry, wrapping round
+    function move(delta: int): void {
+        if (entries.length > 1)
+            selected = (selected + delta + entries.length) % entries.length;
+    }
+
+    function goSelected(): void {
+        go(entries[selected]?.id);
     }
 
     function begin(id: int): void {
@@ -63,15 +68,15 @@ PanelWindow {
     }
 
     function go(id): void {
-        finish();
+        close();
         if (id === undefined || id === Hyprland.focusedWorkspace?.id)
             return;
-        Hyprland.dispatch(`hl.dsp.focus({ workspace = ${Exec.workspace(id)} })`);
+        Windows.goToWorkspace(id);
         // Straight away, so another Alt+Tab right after comes back here
         WorkspaceHistory.record(id);
     }
 
-    function finish(): void {
+    function close(): void {
         active = false;
         showTimer.stop();
     }
@@ -141,16 +146,16 @@ PanelWindow {
             focus: true
 
             Keys.onPressed: event => {
-                if (event.key === Qt.Key_Escape) {
-                    root.cancel();
-                } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-                    root.go(root.entries[root.selected]?.id);
-                } else if (event.key === Qt.Key_Right || event.key === Qt.Key_Left) {
-                    const delta = event.key === Qt.Key_Right ? 1 : -1;
-                    root.selected = (root.selected + delta + root.entries.length) % root.entries.length;
-                } else {
+                if (event.key === Qt.Key_Escape)
+                    root.close();
+                else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                    root.goSelected();
+                else if (event.key === Qt.Key_Right)
+                    root.move(1);
+                else if (event.key === Qt.Key_Left)
+                    root.move(-1);
+                else
                     return;
-                }
                 event.accepted = true;
             }
             // Backup for Hyprland's release bind

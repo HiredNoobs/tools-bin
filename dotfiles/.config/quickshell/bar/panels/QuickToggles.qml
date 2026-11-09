@@ -38,7 +38,7 @@ Column {
             toggle: () => BluetoothControl.setPowered(!root.adapter.enabled)
         }] : []),
         {
-            icon: Notifications.dnd ? "\u{F009B}" : "\u{F009A}",
+            icon: Notifications.icon,
             label: "Do not disturb",
             on: Notifications.dnd,
             toggle: () => Notifications.dnd = !Notifications.dnd
@@ -52,8 +52,8 @@ Column {
         {
             icon: "\u{F0176}",
             label: "Keep awake",
-            on: KeepAwake.enabled,
-            toggle: () => KeepAwake.enabled = !KeepAwake.enabled
+            on: ShellSettings.keepAwake,
+            toggle: () => ShellSettings.keepAwake = !ShellSettings.keepAwake
         },
         ...(root.mic?.audio ? [{
             icon: root.mic.audio.muted ? "\u{F036D}" : "\u{F036C}",
@@ -77,8 +77,10 @@ Column {
             Rectangle {
                 id: tile
 
+                // The toggle's label
                 required property string modelData
-                readonly property var spec: root.toggles.find(toggle => toggle.label === modelData) ?? { icon: "", label: modelData, on: false, toggle: () => {} }
+                // Its toggle, blank while the tile is being removed
+                readonly property var spec: root.toggles.find(toggle => toggle.label === modelData) ?? { icon: "", on: false }
 
                 width: (grid.width - grid.spacing * (grid.columns - 1)) / grid.columns
                 height: 64
@@ -105,7 +107,7 @@ Column {
 
                     PanelText {
                         width: parent.width
-                        text: tile.spec.label
+                        text: tile.modelData
                         elide: Text.ElideRight
                         font.pixelSize: Theme.panelFontSize - 1
                         color: tile.spec.on ? Theme.accent : Theme.text

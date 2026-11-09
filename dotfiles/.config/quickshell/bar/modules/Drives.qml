@@ -1,4 +1,5 @@
 import QtQuick
+import qs
 import qs.components
 import qs.services
 
@@ -6,5 +7,5 @@ import qs.services
 // Left click opens the drives panel (wired up in Bar.qml).
 BarText {
     visible: Drives.drives.length > 0
-    text: "\u{F02CA}"
+    text: Theme.drivesIcon
 }

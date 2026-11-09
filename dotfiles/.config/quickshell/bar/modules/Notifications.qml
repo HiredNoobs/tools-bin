@@ -10,7 +10,7 @@ BarText {
 
     readonly property int unread: Notifications.unread
 
-    text: Notifications.dnd ? "\u{F009B}" : "\u{F009A}"
+    text: Notifications.icon
 
     // Unread count; a plain dot past 9
     Rectangle {

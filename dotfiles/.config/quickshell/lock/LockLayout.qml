@@ -31,7 +31,7 @@ Item {
     property var avatars: []
 
     // The password box
-    property string password: ""
+    property alias password: input.text
     property bool busy: false
     property string message: ""
     property bool capsLock: false
@@ -74,10 +74,6 @@ Item {
     // Bumped on each wrong password, to shake the card
     property int failures: 0
     onFailuresChanged: shakeAnim.restart()
-
-    function focusInput(): void {
-        input.forceActiveFocus();
-    }
 
     // Sizes, mirrored by hyprlock.conf
     readonly property int clockSize: 140
@@ -132,25 +128,22 @@ Item {
         onTriggered: root.now = new Date()
     }
 
-    Text {
+    Label {
         id: time
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: date.top
         text: Qt.formatTime(root.now, "HH:mm")
-        color: root.text
-        font.family: root.fontFamily
         font.pixelSize: root.clockSize
         font.bold: true
     }
 
-    Text {
+    Label {
         id: date
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: card.top
         anchors.bottomMargin: 44
         text: Qt.formatDate(root.now, "dddd, d MMMM")
         color: root.subtext
-        font.family: root.fontFamily
         font.pixelSize: 24
     }
 
@@ -234,25 +227,21 @@ Item {
                 maskSpreadAtMin: 1
             }
 
-            Text {
+            Label {
                 visible: avatar.status !== Image.Ready
                 anchors.centerIn: parent
                 text: root.userName.charAt(0).toUpperCase()
-                color: root.text
-                font.family: root.fontFamily
                 font.pixelSize: 40
             }
         }
 
-        Text {
+        Label {
             id: greeting
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: avatarItem.bottom
             anchors.topMargin: 14
             text: root.userSwitchable ? `Hi, ${root.userName}  \u{F0140}` : `Hi, ${root.userName}`
-            textFormat: Text.PlainText
             color: greetingMouse.containsMouse ? root.accent : root.text
-            font.family: root.fontFamily
             font.pixelSize: 20
 
             MouseArea {
@@ -299,11 +288,6 @@ Item {
                 clip: true
                 focus: true
 
-                // Kept in step with `password`, which other screens may change
-                onTextChanged: {
-                    if (text !== root.password)
-                        root.password = text;
-                }
                 onAccepted: root.submitted()
                 Keys.onPressed: event => {
                     root.keyPressed();
@@ -316,20 +300,11 @@ Item {
                     }
                 }
 
-                Connections {
-                    target: root
-                    function onPasswordChanged() {
-                        if (input.text !== root.password)
-                            input.text = root.password;
-                    }
-                }
-
-                Text {
+                Label {
                     anchors.centerIn: parent
                     visible: input.text === ""
                     text: "Password"
                     color: root.subtext
-                    font.family: root.fontFamily
                     font.pixelSize: 15
                 }
             }
@@ -347,7 +322,7 @@ Item {
         }
 
         // Checking, wrong password, Caps Lock
-        Text {
+        Label {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: box.bottom
             anchors.topMargin: 12
@@ -355,10 +330,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
             text: root.busy ? "Checking…" : root.message !== "" ? root.message : root.capsLock ? "\u{F0632}  Caps Lock is on" : ""
-            textFormat: Text.PlainText
             color: root.busy ? root.subtext : root.message !== "" ? root.critical : root.warning
-            font.family: root.fontFamily
-            font.pixelSize: 14
         }
     }
 
@@ -373,12 +345,12 @@ Item {
         Pill {
             visible: root.mediaVisible
 
-            Label {
+            PillLabel {
                 text: "\u{F075A}"
                 color: root.accent
             }
 
-            Label {
+            PillLabel {
                 width: Math.min(implicitWidth, 260)
                 elide: Text.ElideRight
                 text: root.mediaText
@@ -404,18 +376,18 @@ Item {
         }
 
         Pill {
-            Label {
+            PillLabel {
                 visible: root.batteryPresent
                 text: `${root.batteryIcon} ${root.batteryCapacity}%`
                 color: root.batteryColour
             }
 
-            Label {
+            PillLabel {
                 visible: root.networkIcon !== ""
                 text: root.networkName !== "" ? `${root.networkIcon}  ${root.networkName}` : root.networkIcon
             }
 
-            Label {
+            PillLabel {
                 visible: root.notificationCount > 0
                 text: `\u{F009A} ${root.notificationCount}`
             }
@@ -525,29 +497,24 @@ Item {
                     radius: 10
                     color: itemMouse.containsMouse ? root.surfaceHover : "transparent"
 
-                    Text {
+                    Label {
                         anchors.left: parent.left
                         anchors.leftMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
                         visible: sessionItem.current
                         text: "\u{F012C}"
                         color: root.accent
-                        font.family: root.fontFamily
-                        font.pixelSize: 14
                     }
 
-                    Text {
+                    Label {
                         id: sessionLabel
                         anchors.left: parent.left
                         anchors.leftMargin: 36
                         anchors.verticalCenter: parent.verticalCenter
                         text: sessionItem.modelData
-                        textFormat: Text.PlainText
                         onImplicitWidthChanged: sessionMenu.widest = Math.max(sessionMenu.widest, implicitWidth)
                         Component.onCompleted: sessionMenu.widest = Math.max(sessionMenu.widest, implicitWidth)
                         color: itemMouse.containsMouse || sessionItem.current ? root.accent : root.text
-                        font.family: root.fontFamily
-                        font.pixelSize: 14
                     }
 
                     MouseArea {
@@ -583,14 +550,18 @@ Item {
         }
     }
 
-    // Plain text: what's shown (a track's title, a network's name) comes from elsewhere, and
-    // markup in it would otherwise be drawn
+    // Text in the layout's font and colour. Plain text: what's shown (a name, a track's title, a
+    // network's) comes from elsewhere, and markup in it would otherwise be drawn
     component Label: Text {
-        anchors.verticalCenter: parent?.verticalCenter
         textFormat: Text.PlainText
         color: root.text
         font.family: root.fontFamily
         font.pixelSize: 14
+    }
+
+    // A Label in a pill, centred in its row
+    component PillLabel: Label {
+        anchors.verticalCenter: parent?.verticalCenter
     }
 
     // An icon (and a label while armed) in a circle that lights up under the pointer
@@ -616,12 +587,10 @@ Item {
             anchors.centerIn: parent
             spacing: 6
 
-            Text {
+            Label {
                 id: glyph
                 text: button.icon
                 color: mouse.containsMouse || button.highlighted ? root.accent : root.text
-                font.family: root.fontFamily
-                font.pixelSize: 14
 
                 RotationAnimation on rotation {
                     running: button.spinning
@@ -633,12 +602,10 @@ Item {
                 }
             }
 
-            Text {
+            Label {
                 visible: button.label !== ""
                 text: button.label
                 color: mouse.containsMouse || button.highlighted ? root.accent : root.text
-                font.family: root.fontFamily
-                font.pixelSize: 14
             }
         }
 

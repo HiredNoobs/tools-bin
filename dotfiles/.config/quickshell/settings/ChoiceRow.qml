@@ -1,6 +1,5 @@
 import QtQuick
 import qs
-import qs.components
 
 // A setting picked from a few values: a SettingRow with ChoiceButtons. With `setting` (a
 // ShellSettings option) it shows that option, changes it, and its ↺ puts the default back.

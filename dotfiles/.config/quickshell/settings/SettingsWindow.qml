@@ -19,10 +19,10 @@ FloatingWindow {
         { name: "sound", file: "SoundPage.qml", title: "Sound", icon: "\u{F057E}", keywords: "audio volume output input microphone speakers headphones devices apps pavucontrol" },
         { name: "network", file: "NetworkPage.qml", title: "Network", icon: "\u{F05A9}", keywords: "wifi wi-fi wireless wired ethernet internet ip dns nm-connection-editor" },
         { name: "bluetooth", file: "BluetoothPage.qml", title: "Bluetooth", icon: "\u{F00AF}", keywords: "devices pair headphones blueman" },
-        { name: "displays", file: "DisplaysPage.qml", title: "Displays", icon: "\u{F0379}", keywords: "monitors screens resolution refresh rate scale arrangement nightlight brightness" },
+        { name: "displays", file: "DisplaysPage.qml", title: "Displays", icon: Theme.displayIcon, keywords: "monitors screens resolution refresh rate scale arrangement nightlight brightness" },
         { name: "input", file: "InputPage.qml", title: "Keyboard and mouse", icon: "\u{F030C}", keywords: "keyboard layout repeat mouse pointer speed touchpad scrolling tap" },
         { name: "power", file: "PowerPage.qml", title: "Power and idle", icon: "\u{F0425}", keywords: "idle lock screen off suspend sleep lid battery power profile hypridle" },
-        { name: "apps", file: "DefaultAppsPage.qml", title: "Default apps", icon: "\u{F003B}", keywords: "default applications open with browser email mail files folders text editor images video music audio pdf mime xdg-open mimeapps" },
+        { name: "apps", file: "DefaultAppsPage.qml", title: "Default apps", icon: Theme.appsIcon, keywords: "default applications open with browser email mail files folders text editor images video music audio pdf mime xdg-open mimeapps" },
         { name: "appearance", file: "AppearancePage.qml", title: "Appearance", icon: "\u{F03D8}", keywords: "theme gtk qt kvantum icons cursor fonts wallpaper nwg-look qt6ct avatar picture profile lock login sddm" },
         { name: "shell", file: "ShellPage.qml", title: "Shell", icon: "\u{F0493}", keywords: "bar panels launcher attached control centre notifications pop-ups quickshell" }
     ]
@@ -64,13 +64,12 @@ FloatingWindow {
                 }
                 onKeyPressed: event => {
                     const shown = root.shownSections;
-                    const index = shown.findIndex(section => section.name === root.page);
                     if (shown.length === 0 || (event.key !== Qt.Key_Down && event.key !== Qt.Key_Up))
                         return;
-                    if (event.key === Qt.Key_Down)
-                        root.pageRequested(shown[(index + 1) % shown.length].name);
-                    else
-                        root.pageRequested(shown[index < 0 ? shown.length - 1 : (index - 1 + shown.length) % shown.length].name);
+                    const step = event.key === Qt.Key_Down ? 1 : -1;
+                    const index = shown.findIndex(section => section.name === root.page);
+                    const from = index >= 0 ? index : step > 0 ? -1 : shown.length;
+                    root.pageRequested(shown[(from + step + shown.length) % shown.length].name);
                     event.accepted = true;
                 }
             }
@@ -202,10 +201,9 @@ FloatingWindow {
         }
     }
 
-    // Lists opened in it close with it (DropdownRow); other open sections stay for the session
+    // Pickers opened in it (DropdownRow) close with it; other open sections stay for the session
     Component.onDestruction: {
         RestartState.windowClosed();
-        const keys = Object.keys(PanelState.open.settings ?? {});
-        PanelState.prune("settings", keys.filter(key => !key.startsWith("picker:")));
+        PanelState.pruneByPrefix("settings", "picker:", []);
     }
 }

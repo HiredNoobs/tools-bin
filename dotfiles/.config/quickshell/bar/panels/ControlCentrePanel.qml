@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import Quickshell.Services.SystemTray
 import qs
 import qs.components
@@ -18,12 +17,12 @@ Column {
 
     // Same order as the icons on the bar; Apps and Drives only while there's something in them
     readonly property var tabs: [
-        ...(SystemTray.items.values.length > 0 ? [{ name: "apps", icon: "\u{F003B}", label: "Apps" }] : []),
-        ...(Drives.drives.length > 0 ? [{ name: "drives", icon: "\u{F02CA}", label: "Drives" }] : []),
+        ...(SystemTray.items.values.length > 0 ? [{ name: "apps", icon: Theme.appsIcon, label: "Apps" }] : []),
+        ...(Drives.drives.length > 0 ? [{ name: "drives", icon: Theme.drivesIcon, label: "Drives" }] : []),
         { name: "audio", icon: "\u{F028}", label: "Sound" },
         { name: "connectivity", icon: Theme.wifiIcon(1), label: "Network" },
-        { name: "display", icon: "\u{F0379}", label: "Display" },
-        { name: "notifications", icon: Notifications.dnd ? "\u{F009B}" : "\u{F009A}", label: "Notifications", dot: Notifications.unread > 0 }
+        { name: "display", icon: Theme.displayIcon, label: "Display" },
+        { name: "notifications", icon: Notifications.icon, label: "Notifications", dot: Notifications.unread > 0 }
     ]
 
     // The open tab went away (e.g. last drive ejected), or was asked for with nothing in it

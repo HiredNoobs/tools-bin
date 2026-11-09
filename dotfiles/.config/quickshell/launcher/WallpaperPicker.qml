@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import qs
 import qs.components
@@ -13,11 +12,9 @@ Item {
 
     signal closeRequested
 
-    readonly property string folder: Quickshell.env("HOME") + "/Pictures/wallpapers"
-    // [{ name, path, size }], by name
+    readonly property string folder: `${Exec.home}/Pictures/wallpapers`
+    // [{ name, path, current }], by name; `current` for the one the wallpaper is a copy of
     property var wallpapers: []
-    // Size of the current wallpaper (a copy in ~/.cache), to tell which file it came from
-    property real currentSize: -1
     property int selected: 0
 
     readonly property int columns: 3
@@ -28,11 +25,6 @@ Item {
 
     onResultsChanged: selected = 0
     onSelectedChanged: grid.positionViewAtIndex(selected, GridView.Contain)
-
-    function move(delta: int): void {
-        if (results.length > 0)
-            selected = Math.max(0, Math.min(results.length - 1, selected + delta));
-    }
 
     function apply(wallpaper): void {
         if (!wallpaper)
@@ -47,22 +39,21 @@ Item {
     // After the panel host has taken focus for itself, so typing goes to the search
     Component.onCompleted: Qt.callLater(search.focusInput)
 
-    // First line: the current wallpaper's size; then "size<TAB>path" per image
+    // One image per line, with a "*" before the one the current wallpaper (a copy in ~/.cache)
+    // was copied from: the same size, then the same bytes
     Process {
         running: true
-        command: ["sh", "-c", `stat -c %s ${Exec.quote(Wallpaper.path)} 2>/dev/null || echo -1; find ${Exec.quote(root.folder)} -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) -printf '%s\\t%p\\n'`]
+        command: ["sh", "-c", `size=$(stat -c %s "$1" 2>/dev/null); find "$2" -type f \\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \\) \\( -size "\${size:-0}c" -exec cmp -s "$1" {} \\; -printf '*' -o -true \\) -printf '%p\\n'`, "sh", Wallpaper.path, root.folder]
         stdout: StdioCollector {
             onStreamFinished: {
-                const lines = text.trim().split("\n");
-                root.currentSize = Number(lines.shift());
-                root.wallpapers = lines
-                    .filter(line => line.includes("\t"))
+                root.wallpapers = text.split("\n")
+                    .filter(line => line !== "")
                     .map(line => {
-                        const [size, path] = line.split("\t");
-                        return { name: path.split("/").pop(), path: path, size: Number(size) };
+                        const path = line.replace(/^\*/, "");
+                        return { name: path.split("/").pop(), path: path, current: line.startsWith("*") };
                     })
                     .sort((a, b) => a.name.localeCompare(b.name));
-                const current = root.wallpapers.findIndex(w => w.size === root.currentSize);
+                const current = root.wallpapers.findIndex(w => w.current);
                 if (current >= 0)
                     root.selected = current;
             }
@@ -81,7 +72,7 @@ Item {
             columns: root.columns
             onAccepted: root.apply(root.results[root.selected])
             onEscaped: root.closeRequested()
-            onMoved: delta => root.move(delta)
+            onMoved: delta => root.selected = search.stepped(root.selected, delta, root.results.length)
         }
 
         GridView {
@@ -108,7 +99,7 @@ Item {
                 required property var modelData
                 required property int index
                 readonly property bool isSelected: index === root.selected
-                readonly property bool isCurrent: modelData.size === root.currentSize
+                readonly property bool isCurrent: modelData.current
 
                 width: grid.cellWidth
                 height: grid.cellHeight

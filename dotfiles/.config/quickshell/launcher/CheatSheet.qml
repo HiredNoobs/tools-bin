@@ -1,19 +1,18 @@
 import QtQuick
-import Quickshell
 import Quickshell.Io
 import qs
 import qs.components
+import qs.services
 
 // Super+H or Super+F1: every Hyprland bind that has a description, read live from
 // `hyprctl binds -j` and grouped under the section headers of keybinds.lua. Binds sharing a
-// description become one entry (Super + H / F1), and the workspace number binds one "1–0" entry. Typing filters by
-// description or key, Esc clears the search and then closes.
+// description become one entry (Super + H / F1), and the workspace number binds one "1–0"
+// entry. Typing filters by description or key, Esc clears the search and then closes.
 Item {
     id: root
 
     signal closeRequested
 
-    readonly property string keybindsFile: Quickshell.env("HOME") + "/.config/hypr/hyprland/keybinds.lua"
     readonly property int columns: 3
     readonly property int columnWidth: 380
     readonly property int columnGap: 24
@@ -168,12 +167,9 @@ Item {
         }
     }
 
-    Process {
-        command: ["cat", root.keybindsFile]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: root.sectionOf = root.parseSections(text)
-        }
+    FileView {
+        path: `${Exec.configDir}/hypr/hyprland/keybinds.lua`
+        onLoaded: root.sectionOf = root.parseSections(text())
     }
 
     Item {

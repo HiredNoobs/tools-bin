@@ -22,7 +22,6 @@ Row {
             label: choiceButtons.format(modelData)
             highlighted: modelData === choiceButtons.current
             enabled: choiceButtons.isEnabled(modelData)
-            opacity: enabled ? 1 : 0.4
             onClicked: choiceButtons.chosen(modelData)
         }
     }

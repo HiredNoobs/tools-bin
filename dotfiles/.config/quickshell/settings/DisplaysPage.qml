@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Io
 import qs
 import qs.components
 import qs.services
@@ -13,33 +12,6 @@ Column {
     id: root
 
     readonly property var monitors: Monitors.monitors
-
-    // Each screen's scale and rotation in the saved layout (monitors.lua), which their ↺ go
-    // back to: { name: { scale, transform } }. Without a saved layout they have no ↺, as the
-    // machine config's own (often 1.5× or more on a laptop) isn't read here.
-    property var savedSpecs: ({})
-
-    function parseSaved(text: string): var {
-        const specs = {};
-        for (const line of text.split("\n")) {
-            const output = line.match(/^hl\.monitor\(\{.*\boutput = "([^"]*)"/);
-            if (!output)
-                continue;
-            const scale = line.match(/\bscale = ([\d.]+)/);
-            const transform = line.match(/\btransform = (\d+)/);
-            specs[output[1]] = { scale: scale ? Number(scale[1]) : undefined, transform: transform ? Number(transform[1]) : undefined };
-        }
-        return specs;
-    }
-
-    FileView {
-        path: Monitors.savedPath
-        watchChanges: true
-        printErrors: false
-        onFileChanged: reload()
-        onLoaded: root.savedSpecs = root.parseSaved(text())
-        onLoadFailed: root.savedSpecs = {}
-    }
 
     function displayName(monitor: var): string {
         return Monitors.isBuiltIn(monitor.name) ? "Built-in display" : monitor.model || monitor.name;
@@ -63,29 +35,26 @@ Column {
         const w = monitor.logicalWidth;
         const h = monitor.logicalHeight;
         const near = 60;
+        // Where the dragged screen (`size` long, wanting to start at `v`) goes along another's
+        // side (from `start`, `length` long): overlapping it by at least `near`, and flush with
+        // either end when within `near` of it
+        const align = (v, size, start, length) => {
+            const clamped = Math.max(start - size + near, Math.min(start + length - near, v));
+            if (Math.abs(clamped - start) < near)
+                return start;
+            if (Math.abs(clamped + size - (start + length)) < near)
+                return start + length - size;
+            return clamped;
+        };
         let best = null;
         for (const o of others) {
-            const alignY = v => {
-                const clamped = Math.max(o.y - h + near, Math.min(o.y + o.logicalHeight - near, v));
-                if (Math.abs(clamped - o.y) < near)
-                    return o.y;
-                if (Math.abs(clamped + h - (o.y + o.logicalHeight)) < near)
-                    return o.y + o.logicalHeight - h;
-                return clamped;
-            };
-            const alignX = v => {
-                const clamped = Math.max(o.x - w + near, Math.min(o.x + o.logicalWidth - near, v));
-                if (Math.abs(clamped - o.x) < near)
-                    return o.x;
-                if (Math.abs(clamped + w - (o.x + o.logicalWidth)) < near)
-                    return o.x + o.logicalWidth - w;
-                return clamped;
-            };
+            const besideY = align(y, h, o.y, o.logicalHeight);
+            const besideX = align(x, w, o.x, o.logicalWidth);
             const candidates = [
-                [o.x + o.logicalWidth, alignY(y)],
-                [o.x - w, alignY(y)],
-                [alignX(x), o.y + o.logicalHeight],
-                [alignX(x), o.y - h]
+                [o.x + o.logicalWidth, besideY],
+                [o.x - w, besideY],
+                [besideX, o.y + o.logicalHeight],
+                [besideX, o.y - h]
             ];
             for (const [cx, cy] of candidates) {
                 const distance = Math.hypot(cx - x, cy - y);
@@ -209,8 +178,10 @@ Column {
 
             required property var modelData
             readonly property var monitor: modelData
-            // Its scale and rotation in the saved layout, if there is one
-            readonly property var saved: root.savedSpecs[monitor.name] ?? null
+            // Its scale and rotation in the saved layout, which their ↺ go back to. Without a saved
+            // layout there's no ↺, as the machine config's own (often 1.5× or more on a laptop)
+            // isn't read.
+            readonly property var saved: Monitors.savedSpecs[monitor.name] ?? null
             readonly property var size: root.splitMode(monitor.mode)
             readonly property string resolution: `${size[0]}x${size[1]}`
             // Resolutions largest first, and the refresh rates of the current one
@@ -220,9 +191,14 @@ Column {
                     const [bw, bh] = b.split("x").map(Number);
                     return bw * bh - aw * ah;
                 })
-            readonly property var rates: monitor.modes.filter(mode => mode.startsWith(`${resolution}@`))
-                .sort((a, b) => root.splitMode(b)[2] - root.splitMode(a)[2])
+            readonly property var rates: ratesAt(resolution)
             readonly property var others: Monitors.monitors.filter(m => m.name !== monitor.name && !m.disabled)
+
+            // A resolution's modes, fastest first
+            function ratesAt(resolution: string): var {
+                return monitor.modes.filter(mode => mode.startsWith(`${resolution}@`))
+                    .sort((a, b) => root.splitMode(b)[2] - root.splitMode(a)[2]);
+            }
 
             title: `${root.displayName(monitor)}  ·  ${monitor.name}`
 
@@ -240,13 +216,12 @@ Column {
                 onReset: Monitors.setMode(monitorGroup.monitor.name, monitorGroup.monitor.modes[0])
                 buttonWidth: 0
                 buttonLabel: monitorGroup.resolution.replace("x", " × ")
-                stateKey: `picker:resolution:${monitorGroup.monitor.name}`
+                stateKey: `resolution:${monitorGroup.monitor.name}`
                 // The best refresh rate at each resolution
                 items: monitorGroup.resolutions.map(resolution => ({
                             label: resolution.replace("x", " × "),
                             selected: resolution === monitorGroup.resolution,
-                            mode: monitorGroup.monitor.modes.filter(mode => mode.startsWith(`${resolution}@`))
-                                .sort((a, b) => root.splitMode(b)[2] - root.splitMode(a)[2])[0]
+                            mode: monitorGroup.ratesAt(resolution)[0]
                         }))
                 onChosen: item => Monitors.setMode(monitorGroup.monitor.name, item.mode)
             }
@@ -327,7 +302,6 @@ Column {
                     label: "Save this layout"
                     highlighted: true
                     enabled: !Monitors.confirming
-                    opacity: enabled ? 1 : 0.4
                     onClicked: Monitors.save()
                 }
             }
@@ -338,15 +312,11 @@ Column {
         visible: Brightness.available || ExternalBrightness.available
         title: "Brightness"
 
-        SliderRow {
+        BrightnessSlider {
             visible: Brightness.available
             label: "Built-in display"
             value: Brightness.fraction
             from: Brightness.minFraction
-            to: 1
-            sliderWidth: 260
-            valueWidth: 40
-            format: value => `${Math.round(value * 100)}%`
             onCommitted: value => Brightness.set(value)
         }
 
@@ -354,15 +324,12 @@ Column {
         Repeater {
             model: ExternalBrightness.displays
 
-            SliderRow {
+            BrightnessSlider {
                 required property var modelData
 
                 label: modelData.name
-                description: "Over DDC/CI. Changes reach the monitor once the slider stops."
+                description: "Over DDC/CI, which is slow, so the monitor can lag a little behind the slider."
                 value: ExternalBrightness.level(modelData.name)
-                sliderWidth: 260
-                valueWidth: 40
-                format: value => `${Math.round(value * 100)}%`
                 onCommitted: value => ExternalBrightness.set(modelData.name, value)
             }
         }
@@ -426,6 +393,13 @@ Column {
                 }
             }
         }
+    }
+
+    // A screen's brightness, 0 to 1, shown as a percentage
+    component BrightnessSlider: SliderRow {
+        sliderWidth: 260
+        valueWidth: 40
+        format: value => `${Math.round(value * 100)}%`
     }
 
     // "HH:MM", saved when valid and Enter is pressed or it loses focus ("9:05" saved as "09:05");

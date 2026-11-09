@@ -39,13 +39,12 @@ Singleton {
     }
 
     // Puts an entry back on the clipboard (which also moves it to the top). Text goes to
-    // wl-copy on stdin, as anyone can read a command line while it runs.
+    // wl-copy on stdin, as anyone can read a command line while it runs; a picture from its file.
     function copy(entry): void {
-        if (entry.image) {
-            Quickshell.execDetached(["sh", "-c", `wl-copy --type image/png < "$1"`, "sh", entry.image]);
-            return;
-        }
-        copier.enqueue({ command: ["wl-copy"], input: entry.text });
+        if (entry.image)
+            copier.enqueue({ command: ["sh", "-c", `wl-copy --type image/png < "$1"`, "sh", entry.image] });
+        else
+            copier.enqueue({ command: ["wl-copy"], input: entry.text });
     }
 
     // A picture the watcher below saved: in imageDir, named after its contents. Anything else
@@ -63,8 +62,8 @@ Singleton {
     // digits and symbols: generated passwords, API keys and tokens (secret too). Not links,
     // email addresses or paths, and - _ . don't count as symbols, so names like "Papirus-Dark"
     // or "HDMI-A-1" are kept. Short code (brackets, quotes, =, commas) is kept too; with those,
-    // only 16+ characters using all four kinds count, as some sites' passwords use them. Whitespace and NULs at the
-    // ends, which some apps add when they copy, are ignored.
+    // only 16+ characters using all four kinds count, as some sites' passwords use them.
+    // Whitespace and NULs at the ends, which some apps add when they copy, are ignored.
     function looksLikePassword(copied: string): bool {
         const text = copied.replace(/^[\s\u0000]+|[\s\u0000]+$/g, "");
         if (text.length < 8 || text.length > 128 || /\s/.test(text))
@@ -89,6 +88,11 @@ Singleton {
 
     function remove(entry): void {
         entries = entries.filter(e => !same(e, entry));
+        deleteImage(entry);
+    }
+
+    // A picture entry's file, once the entry's gone
+    function deleteImage(entry): void {
         if (entry.image)
             Quickshell.execDetached(["rm", "-f", entry.image]);
     }
@@ -99,7 +103,7 @@ Singleton {
     }
 
     function add(entry): void {
-        if (entry.text !== undefined && ShellSettings.clipboardSkipPasswords && looksLikePassword(entry.text)) {
+        if (entry.text !== undefined && skipPasswords && looksLikePassword(entry.text)) {
             skippedLast = true;
             return;
         }
@@ -107,8 +111,7 @@ Singleton {
         // The same text, or the same picture (named after its contents)
         const kept = entries.filter(e => !same(e, entry));
         for (const old of kept.slice(limit - 1))
-            if (old.image)
-                Quickshell.execDetached(["rm", "-f", old.image]);
+            deleteImage(old);
         entries = [entry, ...kept.slice(0, limit - 1)];
     }
 
@@ -158,7 +161,7 @@ Singleton {
         }
     }
 
-    // Text going back on the clipboard; the newest waits if one is still being handed over
+    // Entries going back on the clipboard; the newest waits if one is still being handed over
     ProcessQueue {
         id: copier
         latestOnly: true

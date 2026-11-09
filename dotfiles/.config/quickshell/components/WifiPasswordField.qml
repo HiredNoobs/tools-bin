@@ -48,7 +48,6 @@ Row {
         label: "Connect"
         highlighted: true
         enabled: field.text !== ""
-        opacity: enabled ? 1 : 0.4
         onClicked: root.submit()
     }
 }

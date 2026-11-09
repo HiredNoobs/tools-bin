@@ -21,9 +21,6 @@ import Quickshell.Io
 Singleton {
     id: root
 
-    readonly property string home: Quickshell.env("HOME")
-    readonly property string configDir: Quickshell.env("XDG_CONFIG_HOME") || `${home}/.config`
-
     // `primary` lists the apps offered and shows the current default. A category's types are
     // `types`, or every type starting with `prefix` (images, video, audio).
     readonly property var categories: [
@@ -49,7 +46,7 @@ Singleton {
     property var overrides: []
     // A desktop-specific mimeapps list that comes before ours ("" if there's none)
     property string overridingList: ""
-    readonly property var desktopLists: (Quickshell.env("XDG_CURRENT_DESKTOP") ?? "").split(":").filter(name => name !== "").map(name => `${configDir}/${name.toLowerCase()}-mimeapps.list`)
+    readonly property var desktopLists: (Quickshell.env("XDG_CURRENT_DESKTOP") ?? "").split(":").filter(name => name !== "").map(name => `${Exec.configDir}/${name.toLowerCase()}-mimeapps.list`)
 
     function category(key: string): var {
         return categories.find(c => c.key === key);
@@ -60,22 +57,21 @@ Singleton {
     }
 
     // Apps offered for a category: those that open its primary type (and the current default,
-    // even if it doesn't say so), as { id, name, icon }, by name
+    // even if it doesn't say so), as app()s, by name. Hidden apps only show as the default.
     function apps(key: string): var {
         const cat = category(key);
         const ids = (handlers[cat.primary] ?? []).slice();
         const current = defaults[key] ?? "";
         if (current !== "" && !ids.includes(current))
             ids.push(current);
-        return ids.map(id => {
-            const entry = DesktopEntries.byId(id.replace(/\.desktop$/, ""));
-            return { id: id, name: entry?.name || id.replace(/\.desktop$/, ""), icon: entry?.icon ?? "", hidden: entry?.noDisplay ?? false };
-        }).filter(app => !app.hidden || app.id === current).sort((a, b) => a.name.localeCompare(b.name));
+        return ids.map(id => app(id)).filter(offered => !offered.hidden || offered.id === current).sort((a, b) => a.name.localeCompare(b.name));
     }
 
+    // A desktop id as { id, name, icon, hidden (no launcher entry) }, named after its id if
+    // there's no such app
     function app(id: string): var {
         const entry = DesktopEntries.byId(id.replace(/\.desktop$/, ""));
-        return { id: id, name: entry?.name || id.replace(/\.desktop$/, ""), icon: entry?.icon ?? "" };
+        return { id: id, name: entry?.name || id.replace(/\.desktop$/, ""), icon: entry?.icon ?? "", hidden: entry?.noDisplay ?? false };
     }
 
     // Apps that say they open `type`, by name
@@ -137,10 +133,7 @@ Singleton {
     }
 
     function appName(id: string): string {
-        if (id === "")
-            return "";
-        const entry = DesktopEntries.byId(id.replace(/\.desktop$/, ""));
-        return entry?.name || id.replace(/\.desktop$/, "");
+        return id !== "" ? app(id).name : "";
     }
 
     // --- The ↺ buttons
@@ -176,6 +169,12 @@ Singleton {
     // mimeapps.list's [Default Applications] lines for types `own` accepts
     function ownLines(own: var): var {
         mimeapps.reload();
+        return defaultEntries().filter(entry => own(entry.type)).map(entry => entry.line);
+    }
+
+    // mimeapps.list's [Default Applications] entries as { type, ids ("a.desktop;b.desktop;"),
+    // line }, as last read
+    function defaultEntries(): var {
         let inSection = false;
         const found = [];
         for (const line of mimeapps.text().split("\n")) {
@@ -183,8 +182,8 @@ Singleton {
             if (trimmed.startsWith("["))
                 inSection = trimmed === "[Default Applications]";
             const eq = trimmed.indexOf("=");
-            if (inSection && eq > 0 && own(trimmed.slice(0, eq).trim()))
-                found.push(trimmed);
+            if (inSection && eq > 0)
+                found.push({ type: trimmed.slice(0, eq).trim(), ids: trimmed.slice(eq + 1), line: trimmed });
         }
         return found;
     }
@@ -293,17 +292,10 @@ Singleton {
 
     function readExplicit(): void {
         const explicit = {};
-        let inSection = false;
-        for (const line of mimeapps.text().split("\n")) {
-            const trimmed = line.trim();
-            if (trimmed.startsWith("["))
-                inSection = trimmed === "[Default Applications]";
-            const eq = trimmed.indexOf("=");
-            if (inSection && eq > 0) {
-                const id = trimmed.slice(eq + 1).split(";").find(id => id !== "");
-                if (id)
-                    explicit[trimmed.slice(0, eq).trim()] = id;
-            }
+        for (const entry of defaultEntries()) {
+            const id = entry.ids.split(";").find(id => id !== "");
+            if (id)
+                explicit[entry.type] = id;
         }
         root.explicit = explicit;
     }
@@ -369,9 +361,10 @@ Singleton {
                     }
                 }
                 // Link schemes aren't in the MIME database
+                const scheme = "x-scheme-handler/";
                 for (const name of Object.keys(handlers))
-                    if (name.startsWith("x-scheme-handler/"))
-                        type(name).name = `${name.slice(17)}: links`;
+                    if (name.startsWith(scheme))
+                        type(name).name = `${name.slice(scheme.length)}: links`;
                 root.handlers = handlers;
                 root.defaults = defaults;
                 // Only types with a file extension or an app that opens them
@@ -383,7 +376,7 @@ Singleton {
     // Read synchronously and edited in place, so editing never replaces lines not read yet
     FileView {
         id: mimeapps
-        path: `${root.configDir}/mimeapps.list`
+        path: `${Exec.configDir}/mimeapps.list`
         blockLoading: true
         blockWrites: true
         printErrors: false

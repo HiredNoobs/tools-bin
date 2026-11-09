@@ -4,6 +4,9 @@ import Quickshell
 import Quickshell.Hyprland
 
 Singleton {
+    readonly property string home: Quickshell.env("HOME")
+    readonly property string configDir: Quickshell.env("XDG_CONFIG_HOME") || `${home}/.config`
+
     // Power actions, the same wherever they're started (the power menu, the lid, a low battery,
     // the lock screen):
     // - lock: with hyprlock if the shell can't (hypr/scripts/lock); not `loginctl lock-session`,
@@ -66,5 +69,20 @@ Singleton {
     // backslashes and line breaks escaped (e.g. drive labels, theme names)
     function lua(text: string): string {
         return `"${text.replace(/[\\"]/g, "\\$&").replace(/\n/g, "\\n").replace(/\r/g, "\\r")}"`;
+    }
+
+    // A value as Lua: strings quoted, tables written out on one line, or a field per line when
+    // given an `indent` ("" at the top). `indent` is untyped: a typed string parameter left out
+    // arrives as the text "undefined".
+    function luaValue(value: var, indent: var): string {
+        if (typeof value === "string")
+            return lua(value);
+        if (typeof value !== "object" || value === null)
+            return String(value);
+        const fields = Object.entries(value);
+        if (indent === undefined)
+            return `{ ${fields.map(([key, item]) => `${key} = ${luaValue(item)}`).join(", ")} }`;
+        const inner = indent + "    ";
+        return `{\n${fields.map(([key, item]) => `${inner}${key} = ${luaValue(item, inner)}`).join(",\n")}\n${indent}}`;
     }
 }

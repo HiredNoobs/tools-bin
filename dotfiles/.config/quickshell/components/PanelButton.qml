@@ -1,7 +1,8 @@
 import QtQuick
 import qs
 
-// Rounded button with an optional icon; `highlighted` keeps it in the accent colour
+// Rounded button with an optional icon; `highlighted` keeps it in the accent colour, and it greys
+// out while disabled
 Rectangle {
     id: root
 
@@ -15,6 +16,7 @@ Rectangle {
     implicitHeight: content.implicitHeight + 12
     radius: 8
     color: hovered ? Theme.surfaceHover : Theme.surface
+    opacity: enabled ? 1 : 0.4
 
     Behavior on color {
         ColorAnimation { duration: 150 }
@@ -42,8 +44,7 @@ Rectangle {
         id: mouse
         anchors.fill: parent
         hoverEnabled: true
-        // Disabled (e.g. a greyed-out setting) it keeps the arrow
-        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+        cursorShape: Qt.PointingHandCursor
         onClicked: root.clicked()
     }
 }

@@ -59,15 +59,13 @@ Item {
         spacing: 6
     }
 
-    PanelText {
+    ExpandChevron {
         id: chevron
         visible: root.expandable
+        expanded: root.expanded
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
         width: visible ? 18 : 0
         horizontalAlignment: Text.AlignRight
-        text: root.expanded ? "\u{F077}" : "\u{F078}"
-        color: root.expanded ? Theme.accent : Theme.subtext
-        font.pixelSize: Theme.panelFontSize - 3
     }
 }

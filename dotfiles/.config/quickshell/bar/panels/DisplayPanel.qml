@@ -18,10 +18,6 @@ Column {
         PanelState.prune("modes", monitorNames);
     }
 
-    function toggleExpanded(name: string): void {
-        PanelState.toggle("monitors", name);
-    }
-
     // "1920x1080@59.98" -> "1920×1080 · 59.98 Hz"
     function formatMode(mode: string): string {
         const [size, rate] = mode.split("@");
@@ -50,32 +46,12 @@ Column {
         font.pixelSize: Theme.panelFontSize - 2
     }
 
-    Row {
+    BrightnessRow {
         visible: Brightness.available
-        width: parent.width
-        spacing: 10
-
-        PanelText {
-            anchors.verticalCenter: parent.verticalCenter
-            text: "\u{F00DE}"
-        }
-
-        Slider {
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - 90
-            value: Brightness.fraction
-            from: Brightness.minFraction
-            to: 1
-            onMoved: value => Brightness.set(value)
-        }
-
-        PanelText {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 40
-            horizontalAlignment: Text.AlignRight
-            text: `${Math.round(Brightness.fraction * 100)}%`
-            dim: true
-        }
+        icon: "\u{F00DE}"
+        value: Brightness.fraction
+        from: Brightness.minFraction
+        onMoved: value => Brightness.set(value)
     }
 
     // Each external monitor: its name, then its slider
@@ -96,31 +72,10 @@ Column {
                 font.pixelSize: Theme.panelFontSize - 2
             }
 
-            Row {
-                width: parent.width
-                spacing: 10
-
-                PanelText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "\u{F0379}"
-                }
-
-                Slider {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - 90
-                    value: ExternalBrightness.level(external.modelData.name)
-                    from: 0
-                    to: 1
-                    onMoved: value => ExternalBrightness.set(external.modelData.name, value)
-                }
-
-                PanelText {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 40
-                    horizontalAlignment: Text.AlignRight
-                    text: `${Math.round(ExternalBrightness.level(external.modelData.name) * 100)}%`
-                    dim: true
-                }
+            BrightnessRow {
+                icon: Theme.displayIcon
+                value: ExternalBrightness.level(external.modelData.name)
+                onMoved: value => ExternalBrightness.set(external.modelData.name, value)
             }
         }
     }
@@ -197,7 +152,6 @@ Column {
             label: "Save layout"
             // Not while a change waits to be kept: it may be about to be undone
             enabled: !Monitors.confirming
-            opacity: enabled ? 1 : 0.4
             onClicked: Monitors.save()
         }
 
@@ -223,7 +177,7 @@ Column {
 
         ListRow {
             width: parent.width
-            icon: "\u{F0379}"
+            icon: Theme.displayIcon
             label: monitorRow.monitor.model ? `${monitorRow.monitor.name} · ${monitorRow.monitor.model}` : monitorRow.monitor.name
             sublabel: {
                 if (!monitorRow.active)
@@ -233,7 +187,7 @@ Column {
                 return `${root.formatMode(monitorRow.monitor.mode)} · ${monitorRow.monitor.scale}×`;
             }
             selected: monitorRow.expanded
-            onClicked: root.toggleExpanded(monitorRow.monitor.name)
+            onClicked: PanelState.toggle("monitors", monitorRow.monitor.name)
 
             Row {
                 spacing: 10
@@ -252,7 +206,8 @@ Column {
             }
         }
 
-        // Settings, sliding open. Read-only while the monitor is off
+        // Settings, sliding open. Disabled while the monitor is off, which greys out its rows and
+        // buttons
         Collapsible {
             expanded: monitorRow.expanded
 
@@ -264,7 +219,6 @@ Column {
                 bottomPadding: 6
                 spacing: 6
                 enabled: monitorRow.active
-                opacity: monitorRow.active ? 1 : 0.45
 
                 PanelText {
                     visible: !monitorRow.active
@@ -337,6 +291,41 @@ Column {
                     }
                 }
             }
+        }
+    }
+
+    // Icon, slider from `from` to 1, and percentage
+    component BrightnessRow: Row {
+        id: brightnessRow
+
+        property string icon
+        property real value
+        property real from: 0
+        signal moved(real value)
+
+        width: parent.width
+        spacing: 10
+
+        PanelText {
+            anchors.verticalCenter: parent.verticalCenter
+            text: brightnessRow.icon
+        }
+
+        Slider {
+            anchors.verticalCenter: parent.verticalCenter
+            width: parent.width - 90
+            value: brightnessRow.value
+            from: brightnessRow.from
+            to: 1
+            onMoved: value => brightnessRow.moved(value)
+        }
+
+        PanelText {
+            anchors.verticalCenter: parent.verticalCenter
+            width: 40
+            horizontalAlignment: Text.AlignRight
+            text: `${Math.round(brightnessRow.value * 100)}%`
+            dim: true
         }
     }
 

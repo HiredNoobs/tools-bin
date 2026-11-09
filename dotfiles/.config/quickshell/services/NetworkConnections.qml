@@ -80,32 +80,27 @@ Singleton {
         return result;
     }
 
-    // Runs `nmcli <args>` after any action before it, then re-reads the connections. A quiet
-    // one's failure isn't reported (e.g. taking down a connection that may not be up).
-    // `extra`: { input (written to its stdin, for secrets), onFail (called if it fails),
-    // followUp (a later step of the same change, which leaves an earlier step's error shown) }
-    function nmcli(args: var, quiet: var, extra: var): void {
-        const step = Object.assign({ input: "", onFail: null, followUp: false }, extra ?? {});
-        quiet = quiet ?? false;
+    // Runs `nmcli <args>` after any action before it, then re-reads the connections. `options`:
+    // { quiet (its failure isn't reported, e.g. taking down a connection that may not be up),
+    // input (written to its stdin, for secrets), onFail (called if it fails), followUp (a later
+    // step of the same change, which leaves an earlier step's error shown) }
+    function nmcli(args: var, options: var): void {
+        const step = Object.assign({ quiet: false, input: "", onFail: null, followUp: false }, options);
         actions.enqueue({
             command: ["nmcli", ...args],
             input: step.input,
             started: () => {
-                if (!quiet && !step.followUp)
+                if (!step.quiet && !step.followUp)
                     root.error = "";
             },
             done: (code, stdout, stderr) => {
-                if (code !== 0 && !quiet)
+                if (code !== 0 && !step.quiet)
                     root.error = stderr.trim().replace(/^Error: /, "") || `nmcli failed (${code})`;
                 if (code !== 0 && step.onFail)
                     step.onFail();
                 root.refresh();
             }
         });
-        // The secret's only in the job now (until it's written)
-        step.input = "";
-        if (extra)
-            extra.input = "";
     }
 
     function setAutoconnect(uuid: string, on: bool): void {
@@ -141,20 +136,20 @@ Singleton {
         if (args.length === 3)
             return;
         // Not changed: don't reconnect (queued right behind)
-        nmcli(args, false, active ? { onFail: () => actions.dropNext() } : {});
+        nmcli(args, { onFail: active ? () => actions.dropNext() : null });
         if (active)
-            nmcli(["connection", "up", uuid], false, { followUp: true });
+            nmcli(["connection", "up", uuid], { followUp: true });
     }
 
     // A WireGuard .conf, named after the file (which must make a valid interface name, up to
     // 15 characters). NetworkManager would start it straight away and on every login, so it's
     // left off with auto-connect off, for you to turn on.
     function importWireguard(path: string): void {
-        const file = path.replace(/^~(?=\/|$)/, Quickshell.env("HOME"));
+        const file = path.replace(/^~(?=\/|$)/, Exec.home);
         const name = file.split("/").pop().replace(/\.conf$/, "");
         nmcli(["connection", "import", "type", "wireguard", "file", file]);
-        nmcli(["connection", "modify", name, "connection.autoconnect", "no"], true);
-        nmcli(["connection", "down", name], true);
+        nmcli(["connection", "modify", name, "connection.autoconnect", "no"], { quiet: true });
+        nmcli(["connection", "down", name], { quiet: true });
     }
 
     // A profile for the network, then brought up with the password on nmcli's stdin (on its
@@ -168,13 +163,12 @@ Singleton {
         if (password !== "")
             args.push("wifi-sec.key-mgmt", "wpa-psk");
         // Not added: don't try to connect it (queued right behind)
-        nmcli(args, false, { onFail: () => actions.dropNext() });
-        nmcli(["connection", "up", uuid, ...(password !== "" ? ["passwd-file", "/dev/stdin"] : [])], false, {
+        nmcli(args, { onFail: () => actions.dropNext() });
+        nmcli(["connection", "up", uuid, ...(password !== "" ? ["passwd-file", "/dev/stdin"] : [])], {
             followUp: true,
             input: password !== "" ? `802-11-wireless-security.psk:${password}\n` : "",
-            onFail: () => root.nmcli(["connection", "delete", uuid], true)
+            onFail: () => root.nmcli(["connection", "delete", uuid], { quiet: true })
         });
-        password = "";
     }
 
     Component.onCompleted: refresh()

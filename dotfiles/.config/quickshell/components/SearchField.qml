@@ -6,8 +6,9 @@ import qs
 // `escaped`, which closes whatever it's in; Enter emits `accepted` (with Shift held or not).
 // With `columns` set it also moves a selection through a grid of that many columns (1 for a
 // list): Up/Down by a row, Tab/Backtab by one, Left/Right by one while the text is empty (they
-// edit it otherwise), PageUp/PageDown by `pageRows` rows; each emits `moved`. Other keys go to
-// `keyPressed` first, for anything else the box needs (accept the event to keep it).
+// edit it otherwise), PageUp/PageDown by `pageRows` rows; each emits `moved`, and `stepped()`
+// keeps the owner's index within its list. Other keys go to `keyPressed` first, for anything
+// else the box needs (accept the event to keep it).
 Rectangle {
     id: root
 
@@ -34,6 +35,38 @@ Rectangle {
 
     function selectAll(): void {
         input.selectAll();
+    }
+
+    // The index `delta` on from `index`, kept within a list of `count`
+    function stepped(index: int, delta: int, count: int): int {
+        return Math.max(0, Math.min(count - 1, index + delta));
+    }
+
+    // How far a key moves the selection, 0 for a key that doesn't move it here
+    function stepFor(key: int): int {
+        if (columns === 0)
+            return 0;
+        // In a list, or with text to edit, Left and Right edit it
+        const sideways = columns > 1 && input.text === "";
+        switch (key) {
+        case Qt.Key_Up:
+            return -columns;
+        case Qt.Key_Down:
+            return columns;
+        case Qt.Key_Backtab:
+            return -1;
+        case Qt.Key_Tab:
+            return 1;
+        case Qt.Key_Left:
+            return sideways ? -1 : 0;
+        case Qt.Key_Right:
+            return sideways ? 1 : 0;
+        case Qt.Key_PageUp:
+            return -columns * pageRows;
+        case Qt.Key_PageDown:
+            return columns * pageRows;
+        }
+        return 0;
     }
 
     implicitWidth: 320
@@ -69,44 +102,17 @@ Rectangle {
         }
 
         Keys.onPressed: event => {
-            const grid = root.columns > 0;
-            switch (event.key) {
-            case Qt.Key_Escape:
+            const step = root.stepFor(event.key);
+            if (step !== 0) {
+                root.moved(step);
+            } else if (event.key === Qt.Key_Escape) {
                 if (input.text !== "")
                     input.text = "";
                 else
                     root.escaped();
-                break;
-            case Qt.Key_Return:
-            case Qt.Key_Enter:
+            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                 root.accepted((event.modifiers & Qt.ShiftModifier) !== 0);
-                break;
-            case Qt.Key_Up:
-            case Qt.Key_Down:
-                if (!grid)
-                    return root.keyPressed(event);
-                root.moved(event.key === Qt.Key_Up ? -root.columns : root.columns);
-                break;
-            case Qt.Key_Tab:
-            case Qt.Key_Backtab:
-                if (!grid)
-                    return root.keyPressed(event);
-                root.moved(event.key === Qt.Key_Backtab ? -1 : 1);
-                break;
-            case Qt.Key_Left:
-            case Qt.Key_Right:
-                // In a list, or with text to edit, they edit it
-                if (!grid || root.columns === 1 || input.text !== "")
-                    return root.keyPressed(event);
-                root.moved(event.key === Qt.Key_Left ? -1 : 1);
-                break;
-            case Qt.Key_PageUp:
-            case Qt.Key_PageDown:
-                if (!grid || root.pageRows === 0)
-                    return root.keyPressed(event);
-                root.moved((event.key === Qt.Key_PageUp ? -1 : 1) * root.columns * root.pageRows);
-                break;
-            default:
+            } else {
                 event.accepted = false;
                 root.keyPressed(event);
                 return;

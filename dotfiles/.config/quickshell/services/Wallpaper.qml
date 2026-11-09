@@ -10,7 +10,7 @@ import Quickshell
 Singleton {
     id: root
 
-    readonly property string path: Quickshell.env("HOME") + "/.cache/current-wallpaper"
+    readonly property string path: `${Exec.home}/.cache/current-wallpaper`
     property int version: 0
     readonly property url source: `file://${path}?v=${version}`
 

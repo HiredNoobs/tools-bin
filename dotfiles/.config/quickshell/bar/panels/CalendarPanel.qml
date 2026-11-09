@@ -19,18 +19,15 @@ Row {
     property int year: today.getFullYear()
     readonly property bool showingToday: month === today.getMonth() && year === today.getFullYear()
 
-    // yyyy-MM-dd of the day whose notes are open, "" when closed
+    // yyyy-MM-dd of the day whose notes are open, "" when closed, and its notes
     property string selectedDay: ""
+    readonly property var dayNotes: selectedDay !== "" ? Todos.forDay(selectedDay) : []
     readonly property int notesWidth: 300
     // Notes whose body is showing, by id, in PanelState; forgotten once a note is deleted
     readonly property var noteIds: Todos.items.map(item => String(item.id))
     onNoteIdsChanged: {
         if (Todos.loaded)
             PanelState.prune("notes", noteIds);
-    }
-
-    function toggleNote(id: real): void {
-        PanelState.toggle("notes", String(id));
     }
 
     function shiftMonth(delta: int): void {
@@ -228,7 +225,7 @@ Row {
                     spacing: 4
 
                     Repeater {
-                        model: root.selectedDay !== "" ? Todos.forDay(root.selectedDay) : []
+                        model: root.dayNotes
 
                         NoteRow {
                             required property var modelData
@@ -237,7 +234,7 @@ Row {
                     }
 
                     PanelText {
-                        visible: root.selectedDay !== "" && Todos.forDay(root.selectedDay).length === 0
+                        visible: root.selectedDay !== "" && root.dayNotes.length === 0
                         text: "Nothing on this day"
                         dim: true
                     }
@@ -331,7 +328,7 @@ Row {
                     onTapped: {
                         // Not on links, and only the first click of a double-click
                         if (titleText.hoveredLink === "" && tapCount === 1)
-                            root.toggleNote(noteRow.note.id);
+                            PanelState.toggle("notes", String(noteRow.note.id));
                     }
                 }
             }
@@ -378,7 +375,7 @@ Row {
             lit: noteRow.toggleHovered
             hitMargin: -6
             font.pixelSize: Theme.panelFontSize - 2
-            onClicked: root.toggleNote(noteRow.note.id)
+            onClicked: PanelState.toggle("notes", String(noteRow.note.id))
         }
 
         IconButton {

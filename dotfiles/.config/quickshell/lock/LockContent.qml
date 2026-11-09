@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import Quickshell.Networking
 import qs
 import qs.services
@@ -13,7 +12,6 @@ LockLayout {
     required property var lock
     property bool preview: false
 
-    readonly property string home: Quickshell.env("HOME")
     readonly property var devices: Networking.devices.values
     readonly property var wifiNetwork: devices.find(d => d.type === DeviceType.Wifi && d.connected)?.networks.values.find(n => n.connected) ?? null
     readonly property bool wired: devices.some(d => d.type === DeviceType.Wired && d.connected)
@@ -27,7 +25,7 @@ LockLayout {
     fontFamily: Theme.fontFamily
 
     userName: lock.userName
-    avatars: [`file://${home}/.face`, `file://${home}/Pictures/profile-pictures/alluka.jpg`]
+    avatars: [`file://${Exec.home}/.face`, `file://${Exec.home}/Pictures/profile-pictures/alluka.jpg`]
 
     // Both ways, by hand: the layout sets `password` itself, which would break a binding
     onPasswordChanged: {

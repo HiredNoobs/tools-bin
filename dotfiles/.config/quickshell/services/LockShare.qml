@@ -5,19 +5,18 @@ import Quickshell
 import Quickshell.Io
 
 // Keeps the login screen (the SDDM theme) showing what the lockscreen shows: the wallpaper,
-// colours (ColourScheme) and the avatar, copied into a folder the user owns and the sddm user can read
-// (made by setup; nothing happens without it). Copied when they change here, and all of them when
-// the shell starts, in case they changed elsewhere. Each copy replaces the file in one go, so the
-// greeter never reads half of one.
-// Also the avatar: ~/.face, a link to the picture chosen in Settings › Appearance.
+// colours (ColourScheme) and the avatar, copied into a folder the user owns and the sddm user
+// can read (made by setup; nothing happens without it). Copied when they change here, and all of
+// them when the shell starts, in case they changed elsewhere. Each copy replaces the file in one
+// go, so the greeter never reads half of one.
+// It also sets the avatar: ~/.face, a link to the picture chosen in Settings › Appearance.
 Singleton {
     id: root
 
     readonly property string dir: "/var/lib/quickshell-lock"
-    readonly property string home: Quickshell.env("HOME")
-    readonly property string facePath: `${home}/.face`
+    readonly property string facePath: `${Exec.home}/.face`
     // Pictures offered as avatars
-    readonly property string facesFolder: `${home}/Pictures/profile-pictures`
+    readonly property string facesFolder: `${Exec.home}/Pictures/profile-pictures`
 
     // Whether setup made the folder (so the login screen follows)
     property bool shared: false
@@ -39,8 +38,8 @@ Singleton {
     }
 
     function shareAll(): void {
-        copy(`${home}/.cache/current-wallpaper`, "wallpaper");
-        copy(`${home}/.cache/colours/colours.json`, "colors.json");
+        copy(Wallpaper.path, "wallpaper");
+        copy(`${ColourScheme.dir}/colours.json`, "colors.json");
         copy(facePath, `faces/${Quickshell.env("USER")}`);
     }
 
@@ -89,7 +88,7 @@ Singleton {
 
     // The colours change: the login screen's too
     FileView {
-        path: `${root.home}/.cache/colours/colours.json`
+        path: `${ColourScheme.dir}/colours.json`
         watchChanges: true
         printErrors: false
         onFileChanged: root.copy(path, "colors.json")

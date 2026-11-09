@@ -9,7 +9,6 @@ Rectangle {
 
     property string text: ""
     property string tone: "critical"
-    property string icon: "\u{F0026}"
     property bool closable: false
     default property alias actions: actionRow.data
 
@@ -28,7 +27,7 @@ Rectangle {
         x: 16
         anchors.verticalCenter: parent.verticalCenter
         width: parent.width - 32 - (actionRow.width > 0 ? actionRow.width + 12 : 0)
-        text: root.icon !== "" ? `${root.icon}  ${root.text}` : root.text
+        text: `\u{F0026}  ${root.text}`
         wrapMode: Text.WordWrap
         color: root.toneColour
     }

@@ -15,7 +15,7 @@ import qs
 Singleton {
     id: root
 
-    readonly property string dir: Quickshell.env("HOME") + "/.cache/colours"
+    readonly property string dir: `${Exec.home}/.cache/colours`
     readonly property bool fromWallpaper: ShellSettings.colourSource === "wallpaper"
 
     // { label, background, foreground, accent, colors: [16 hex strings] }
@@ -92,7 +92,7 @@ Singleton {
         return source === "wallpaper" ? "From wallpaper" : palettes[source]?.label ?? source;
     }
 
-    // An unknown source (e.g. the old "fixed") is Gruvbox
+    // An unknown source is Gruvbox
     readonly property var current: fromWallpaper ? fromColours(quantizer.colors) : palettes[ShellSettings.colourSource] ?? palettes.gruvbox
 
     onCurrentChanged: write.restart()

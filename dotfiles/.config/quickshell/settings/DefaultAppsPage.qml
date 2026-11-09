@@ -16,7 +16,7 @@ Column {
 
     // A desktop's own list is read first, so what it sets wins over the choices here
     Banner {
-        text: DefaultApps.overridingList !== "" ? `${DefaultApps.overridingList.replace(DefaultApps.home, "~")} is read before these choices, so what it sets wins. Move its lines into ~/.config/mimeapps.list, or delete it.` : ""
+        text: DefaultApps.overridingList !== "" ? `${DefaultApps.overridingList.replace(Exec.home, "~")} is read before these choices, so what it sets wins. Move its lines into ~/.config/mimeapps.list, or delete it.` : ""
     }
 
     SettingsGroup {
@@ -29,7 +29,7 @@ Column {
                 required property var modelData
                 readonly property int separate: DefaultApps.overridesIn(modelData.key)
 
-                stateKey: `picker:apps:${modelData.key}`
+                stateKey: `apps:${modelData.key}`
                 label: modelData.title
                 description: [modelData.description ?? "", separate > 0 ? `${separate} file type${separate > 1 ? "s" : ""} set separately below.` : ""].filter(s => s !== "").join(" ")
                 current: DefaultApps.defaults[modelData.key] ?? ""
@@ -95,7 +95,7 @@ Column {
         readonly property var info: DefaultApps.typeInfo(type)
         readonly property var opener: DefaultApps.typeDefault(type)
 
-        stateKey: `picker:type:${type}`
+        stateKey: `type:${type}`
         label: info.name
         description: [type, info.globs.slice(0, 5).map(glob => glob.replace(/^\*\./, ".")).join(" "), opener.automatic && opener.id !== "" ? "picked automatically" : ""].filter(s => s !== "").join(" · ")
         current: opener.id

@@ -6,8 +6,8 @@ import qs.services
 
 // Settings › Keyboard and mouse: keyboard layouts (and the key to switch between them), key
 // repeat and Num Lock; pointer speed, acceleration, scrolling and left-handed; and, on a
-// laptop, the touchpad. Applied live and saved for login
-// (InputSettings, ~/.config/hypr/input.lua). A changed setting gets a reset button beside it.
+// laptop, the touchpad. Applied live and saved for login (InputSettings,
+// ~/.config/hypr/input.lua). A changed setting gets a reset button beside it.
 Column {
     id: root
 
@@ -16,12 +16,16 @@ Column {
     property bool hasTouchpad: false
 
     readonly property var layouts: (InputSettings.get("input.kb_layout") ?? "").split(",").filter(s => s !== "")
-    readonly property var variants: (InputSettings.get("input.kb_variant") ?? "").split(",")
+    // One per layout ("" for its default variant)
+    readonly property var variants: {
+        const saved = (InputSettings.get("input.kb_variant") ?? "").split(",");
+        return layouts.map((_, i) => saved[i] ?? "");
+    }
     readonly property var kbOptions: (InputSettings.get("input.kb_options") ?? "").split(",").filter(s => s !== "")
     readonly property string switchOption: kbOptions.find(o => o.startsWith("grp:")) ?? ""
 
     function layoutName(layout: string, variant: string): string {
-        return allLayouts.find(l => l.layout === layout && l.variant === (variant ?? ""))?.name ?? (variant ? `${layout} (${variant})` : layout);
+        return allLayouts.find(l => l.layout === layout && l.variant === variant)?.name ?? (variant ? `${layout} (${variant})` : layout);
     }
 
     function setLayouts(layouts: var, variants: var): void {
@@ -138,7 +142,7 @@ Column {
                             if (root.layouts.length <= 1)
                                 return;
                             const layouts = [...root.layouts];
-                            const variants = root.layouts.map((_, i) => root.variants[i] ?? "");
+                            const variants = [...root.variants];
                             layouts.splice(index, 1);
                             variants.splice(index, 1);
                             root.setLayouts(layouts, variants);
@@ -165,8 +169,7 @@ Column {
                     localExpanded: true
                     items: layoutBlock.matches.map(l => ({ label: l.name, sublabel: l.variant ? `${l.layout} · ${l.variant}` : l.layout, entry: l }))
                     onChosen: item => {
-                        const variants = root.layouts.map((_, i) => root.variants[i] ?? "");
-                        root.setLayouts([...root.layouts, item.entry.layout], [...variants, item.entry.variant]);
+                        root.setLayouts([...root.layouts, item.entry.layout], [...root.variants, item.entry.variant]);
                         layoutBlock.adding = false;
                     }
                 }

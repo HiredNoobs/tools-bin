@@ -17,18 +17,18 @@ Singleton {
     // Stream id -> last real title
     property var titles: ({})
 
-    // [[id, name, app]] for the current app streams; changes whenever one is renamed
+    // [{ id, name, app }] for the current app streams; changes whenever one is renamed
     readonly property var current: Pipewire.nodes.values
         .filter(node => node.type === PwNodeType.AudioOutStream)
-        .map(node => [node.id, node.properties["media.name"] ?? "", node.properties["application.name"] ?? node.name])
+        .map(node => ({ id: node.id, name: node.properties["media.name"] ?? "", app: AudioNodes.appName(node) }))
 
     onCurrentChanged: {
         const titles = {};
-        for (const [id, name, app] of current) {
-            if (name !== "" && name !== app && !genericNames.includes(name))
-                titles[id] = name;
-            else if (root.titles[id])
-                titles[id] = root.titles[id];
+        for (const stream of current) {
+            if (stream.name !== "" && stream.name !== stream.app && !genericNames.includes(stream.name))
+                titles[stream.id] = stream.name;
+            else if (root.titles[stream.id])
+                titles[stream.id] = root.titles[stream.id];
         }
         root.titles = titles;
     }
