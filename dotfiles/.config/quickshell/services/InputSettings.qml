@@ -6,7 +6,7 @@ import Quickshell.Io
 
 // Keyboard, mouse and touchpad settings for Settings › Keyboard and mouse. Read from Hyprland
 // (`hyprctl getoption`), changed live (`hyprctl eval 'hl.config(...)'`) and saved to
-// ~/.config/hypr/input.lua, which hyprland.lua loads after the machine file. Like
+// ~/.config/hypr/input.lua, which hyprland.lua loads after the repo's config. Like
 // monitors.lua it's this machine's own: not in the repo, and kept by the setup script's rsync.
 // Only options you've changed are saved (listed in the file's first line, with the config's
 // value from before the first change), once Hyprland has taken the change; resetting one drops
@@ -126,7 +126,7 @@ Singleton {
             `-- options: ${custom.join(",")}`,
             `-- defaults: ${JSON.stringify(defaults)}`,
             "-- Keyboard, mouse and touchpad settings saved from Quickshell's settings window.",
-            "-- Loaded by hyprland.lua after the machine file; kept by the setup script's rsync.",
+            "-- Loaded by hyprland.lua after the repo's config; kept by the setup script's rsync.",
             "-- Delete this file (or use the reset buttons in settings) to go back to the config's.",
             "",
             `hl.config(${Exec.luaValue(nest(settings), "")})`,

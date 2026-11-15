@@ -126,6 +126,9 @@ hl.bind(mainMod .. " + G", function()
     end
 end, { description = "Toggle games workspace" })
 
+-- Swipe three fingers across a touchpad to change workspace
+hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })
+
 -------------------------------------------------------
 -- Session control
 -------------------------------------------------------

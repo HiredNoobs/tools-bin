@@ -6,15 +6,13 @@
 -- second 11-20 and so on. Binds address a monitor directly (Super+N main, Super+Ctrl+N second)
 -- and the bar shows each monitor's own 1-10.
 --
--- Monitors get roles (main, second, ...). The machine file names them; unnamed screens take
--- the free roles left to right. Apps can be placed on a role's workspace with place(); when that
--- role's screen isn't connected (e.g. the laptop away from home) they go to the same number on
--- the main monitor instead. Everything is re-applied when screens are plugged in or out.
+-- Monitors get roles (main, second, ...). A laptop's own screen is main; the others take the free
+-- roles left to right (top to bottom where they line up). Apps can be placed on a role's workspace with place();
+-- when that role's screen isn't connected (e.g. the laptop away from home) they go to the same
+-- number on the main monitor instead. Everything is re-applied when screens are plugged in or
+-- out.
 
 local M = {}
-
--- Set by the machine file, e.g. { main = "DP-1", second = "DP-2" }
-M.roles = {}
 
 local role_order = { "main", "second", "third", "fourth" }
 local role_index = {} -- Role -> its place in role_order
@@ -26,37 +24,34 @@ local placements = {}
 -- Rules made by the last apply(), switched off before new ones are made
 local active_rules = {}
 
+-- A laptop's own screen, by its connector: eDP, or LVDS (older) or DSI (some thin ones)
+local function built_in(monitor)
+    local name = monitor.name
+    return name:find("^eDP") ~= nil or name:find("^LVDS") ~= nil or name:find("^DSI") ~= nil
+end
+
+-- Who comes first for the roles: a laptop's own screen, then the rest
+local function rank(monitor)
+    return built_in(monitor) and 0 or 1
+end
+
 -- Role -> monitor name, for the screens connected right now
 local function assign()
     local monitors = hl.get_monitors()
-    local connected = {}
-    for _, monitor in ipairs(monitors) do
-        connected[monitor.name] = true
-    end
+    table.sort(monitors, function(a, b)
+        if rank(a) ~= rank(b) then
+            return rank(a) < rank(b)
+        end
+        return a.x < b.x or (a.x == b.x and a.y < b.y)
+    end)
 
-    local assigned, used = {}, {}
-    for _, role in ipairs(role_order) do
-        local name = M.roles[role]
-        if name and connected[name] then
-            assigned[role] = name
-            used[name] = true
+    local assigned = {}
+    for index, monitor in ipairs(monitors) do
+        local role = role_order[index]
+        if role then
+            assigned[role] = monitor.name
         end
     end
-
-    -- Unnamed screens (or a named main that isn't connected) fill the free roles, left to right
-    table.sort(monitors, function(a, b) return a.x < b.x or (a.x == b.x and a.y < b.y) end)
-    for _, monitor in ipairs(monitors) do
-        if not used[monitor.name] then
-            for _, role in ipairs(role_order) do
-                if not assigned[role] then
-                    assigned[role] = monitor.name
-                    used[monitor.name] = true
-                    break
-                end
-            end
-        end
-    end
-
     return assigned
 end
 
@@ -146,7 +141,7 @@ local function apply(move_back)
     end
 end
 
--- Called from hyprland.lua once the machine file has set the roles
+-- Called from hyprland.lua once the rules have placed their apps
 function M.setup()
     apply(false)
     hl.on("monitor.added", function() apply(true) end)

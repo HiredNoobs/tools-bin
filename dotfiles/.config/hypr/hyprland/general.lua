@@ -1,4 +1,12 @@
 -------------------------------------------------------
+-- Monitors
+-------------------------------------------------------
+
+-- Every screen at its preferred mode, placed automatically, until Settings › Displays saves a
+-- layout (monitors.lua)
+hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
+
+-------------------------------------------------------
 -- General config
 -------------------------------------------------------
 
@@ -48,7 +56,10 @@ hl.config({
     input = {
         kb_layout = "gb",
         follow_mouse = 2,
-        sensitivity = 0
+        sensitivity = 0,
+        touchpad = {
+            natural_scroll = true
+        }
     },
     misc = {
         disable_hyprland_logo = true,

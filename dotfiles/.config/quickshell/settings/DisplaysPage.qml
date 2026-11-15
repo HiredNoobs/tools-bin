@@ -179,8 +179,7 @@ Column {
             required property var modelData
             readonly property var monitor: modelData
             // Its scale and rotation in the saved layout, which their ↺ go back to. Without a saved
-            // layout there's no ↺, as the machine config's own (often 1.5× or more on a laptop)
-            // isn't read.
+            // layout there's no ↺, as the default rule's isn't read.
             readonly property var saved: Monitors.savedSpecs[monitor.name] ?? null
             readonly property var size: root.splitMode(monitor.mode)
             readonly property string resolution: `${size[0]}x${size[1]}`

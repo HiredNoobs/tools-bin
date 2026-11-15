@@ -105,8 +105,8 @@ Singleton {
     }
 
     // The other enabled screens pinned as they are. Rules with an automatic position (the
-    // laptop's machine file) are placed again whenever any monitor changes, which can move a
-    // screen that wasn't touched. Their full settings are stated: a new rule for one output
+    // default one in general.lua) are placed again whenever any monitor changes, which can move
+    // a screen that wasn't touched. Their full settings are stated: a new rule for one output
     // with only a position would leave the rest (scale!) to Hyprland's defaults.
     function pinOthers(name: string): string {
         return enabledMonitors.filter(m => m.name !== name).map(m => luaSpec(enabledSpec(m))).join("\n");
@@ -223,7 +223,7 @@ Singleton {
 
     // A laptop screen that's off is never saved off, as the next start may have no other
     // screen: while its closed lid has it off (Lid) it's saved as it was before, otherwise it's
-    // left to the machine config
+    // left to the default rule
     function save(): void {
         // Not a change that's waiting to be kept or undone
         if (confirming)
@@ -233,12 +233,12 @@ Singleton {
                 return luaSpec(specOf(m));
             if (Lid.laptopSpec?.output === m.name)
                 return luaSpec(Lid.laptopSpec);
-            return `-- ${m.name} is off, but left to the machine config (it may be the only screen next time)`;
+            return `-- ${m.name} is off, but left to the default rule (it may be the only screen next time)`;
         };
         const lines = [
             "-- Monitor layout saved from the Quickshell display panel.",
-            "-- Loaded by hyprland.lua after the machine file; kept by the setup script's rsync.",
-            "-- Delete this file (or use \"Use defaults\" in the panel) to go back to the machine config.",
+            "-- Loaded by hyprland.lua after the repo's config; kept by the setup script's rsync.",
+            "-- Delete this file (or use \"Use defaults\" in the panel) to go back to the default layout.",
             "",
             ...monitors.map(saved),
             ""
