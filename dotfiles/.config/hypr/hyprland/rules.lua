@@ -18,7 +18,8 @@ end
 hl.window_rule({
     match = {
         class = "firefox",
-        title = "[Pp]rivate [Bb]rowsing"
+        -- Rules match the whole title: "… — Mozilla Firefox Private Browsing"
+        title = ".*[Pp]rivate [Bb]rowsing.*"
     },
     no_screen_share = true
 })
