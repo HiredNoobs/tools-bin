@@ -286,8 +286,8 @@ Singleton {
     function refresh(): void {
         mimeapps.reload();
         readExplicit();
-        scan.running = true;
-        desktopList.running = true;
+        scan.read();
+        desktopList.read();
     }
 
     function readExplicit(): void {
@@ -303,7 +303,7 @@ Singleton {
     Component.onCompleted: refresh()
 
     // The first desktop-specific list that exists, if any
-    Process {
+    ReadProcess {
         id: desktopList
         command: ["sh", "-c", 'for f in "$@"; do [ -f "$f" ] && { printf "%s" "$f"; exit 0; }; done', "sh", ...root.desktopLists]
         stdout: StdioCollector {
@@ -315,7 +315,7 @@ Singleton {
     // "g<TAB>type<TAB>glob" and "c<TAB>type<TAB>name" from the MIME database. Every data
     // folder's applications, in XDG order (the user's first); a folder without a MIME cache has
     // its .desktop files read instead.
-    Process {
+    ReadProcess {
         id: scan
         command: ["sh", "-c", `
             IFS=:

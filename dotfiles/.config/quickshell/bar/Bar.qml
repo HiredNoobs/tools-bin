@@ -32,6 +32,12 @@ PanelWindow {
         openPanel = "";
     }
 
+    // Hidden (`qs ipc call bar toggle`): its panel closes, so it isn't open when the bar is back
+    onVisibleChanged: {
+        if (!visible)
+            closePanel();
+    }
+
     // The tabbed panels' tabs, kept while the shell runs: `systemTab` for the system panel and
     // `controlTab` for the control centre. The Arch button opens the system panel on the last
     // tab used, Super+Esc on Power.

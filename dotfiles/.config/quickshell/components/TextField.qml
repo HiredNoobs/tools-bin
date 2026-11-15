@@ -40,6 +40,8 @@ Rectangle {
         font.pixelSize: Theme.panelFontSize
         clip: true
         onAccepted: root.accepted()
+        // Claimed before a window's Esc shortcut can take it
+        Keys.onShortcutOverride: event => event.accepted = root.escapeCancels && event.key === Qt.Key_Escape
         Keys.onEscapePressed: event => {
             if (root.escapeCancels)
                 root.escaped();

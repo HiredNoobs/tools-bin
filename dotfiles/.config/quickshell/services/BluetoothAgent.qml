@@ -7,7 +7,7 @@ import Quickshell.Io
 
 // The Bluetooth pairing agent (scripts/bluetooth-agent.py), run for as long as the shell is.
 // BlueZ asks it to confirm codes, take PINs and allow incoming pairing; each request shows as
-// a pop-up (launcher/BluetoothPairing.qml, opened from shell.qml) and `answer` replies.
+// a window (settings/PairingWindow.qml, opened from shell.qml) and `answer` replies.
 // Devices paired from here are trusted, as accepting a request is, so they reconnect without
 // asking each time.
 Singleton {

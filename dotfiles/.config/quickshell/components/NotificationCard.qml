@@ -132,7 +132,12 @@ Rectangle {
                 elide: Text.ElideRight
                 dim: true
                 linkColor: Theme.accent
-                onLinkActivated: link => Qt.openUrlExternally(link)
+                // Web links only: any app can send a notification, and other schemes (file:,
+                // custom handlers) could open anything
+                onLinkActivated: link => {
+                    if (/^https?:\/\//i.test(link))
+                        Qt.openUrlExternally(link);
+                }
             }
 
             Flow {

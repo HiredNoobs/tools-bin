@@ -18,12 +18,10 @@ import qs.windowdrag
 ShellRoot {
     id: root
 
-    property bool barVisible: true
-
     // The bar on the focused monitor
     function focusedBar(): var {
-        const monitor = Hyprland.focusedMonitor?.name;
-        return bars.instances.find(bar => bar.screen.name === monitor);
+        const monitor = Screens.focusedName();
+        return bars.instances.find(bar => bar.modelData.name === monitor);
     }
 
     // Singletons are only made when first used; these are made at start, as each has work to do
@@ -100,7 +98,7 @@ ShellRoot {
         model: Quickshell.screens
 
         Bar {
-            visible: root.barVisible
+            visible: Screens.barsShown
         }
     }
 
@@ -160,9 +158,10 @@ ShellRoot {
     IpcHandler {
         target: "launcher"
 
-        // Under the focused monitor's bar, or the centred popup (also while the bar is hidden)
+        // Under the focused monitor's bar, or the centred popup (also while the bar is hidden or a
+        // fullscreen window covers it)
         function show(name: string): void {
-            if (Theme.launcherAttached && root.barVisible)
+            if (Theme.launcherAttached && Screens.barSeen(Screens.focusedName()))
                 root.focusedBar()?.togglePanelByName(name);
             else
                 launcher.toggle(name);
@@ -330,12 +329,12 @@ ShellRoot {
         target: "bar"
 
         function toggle(): void {
-            root.barVisible = !root.barVisible;
+            Screens.barsShown = !Screens.barsShown;
         }
 
         // Toggle a panel on the focused monitor's bar, bringing the bar back if it's hidden
         function panel(name: string): void {
-            root.barVisible = true;
+            Screens.barsShown = true;
             root.focusedBar()?.togglePanelByName(name);
         }
     }

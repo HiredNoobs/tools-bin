@@ -113,9 +113,12 @@ Rectangle {
         onClicked: root.clicked()
     }
 
-    // Windows, floating ones on top
+    // Windows, floating ones on top. Kept by window, so a refresh doesn't make every miniature
+    // (and its screencopy) again.
     Repeater {
-        model: [...(root.workspace?.toplevels.values ?? [])].sort((a, b) => (a.lastIpcObject.floating ? 1 : 0) - (b.lastIpcObject.floating ? 1 : 0))
+        model: ScriptModel {
+            values: [...(root.workspace?.toplevels.values ?? [])].sort((a, b) => (a.lastIpcObject.floating ? 1 : 0) - (b.lastIpcObject.floating ? 1 : 0))
+        }
 
         Item {
             id: windowItem

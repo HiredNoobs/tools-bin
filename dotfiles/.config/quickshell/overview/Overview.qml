@@ -139,12 +139,12 @@ PanelWindow {
             const move = `hl.dispatch(hl.dsp.window.move({ workspace = ${Exec.workspace(workspaceId)}, window = '${window}', follow = false }))`;
             if (beside) {
                 const split = side === "l" || side === "t" ? 1 : 2;
-                runLua(keepingView(`
+                runLua(keepingView(guarded(`
                     local split = hl.get_config('dwindle.force_split')
                     hl.dispatch(hl.dsp.focus({ window = 'address:0x${beside.address}' }))
-                    hl.config({ dwindle = { force_split = ${split} } })
-                    ${move}
-                    hl.config({ dwindle = { force_split = split } })`, toplevel));
+                    hl.config({ dwindle = { force_split = ${split} } })`,
+                    move,
+                    "hl.config({ dwindle = { force_split = split } })"), toplevel));
             } else {
                 runLua(move);
             }
@@ -157,7 +157,7 @@ PanelWindow {
     // did, the same window is focused, and the cursor never warps (moved: the dragged window,
     // which isn't refocused if it was the focused one)
     function keepingView(lua: string, moved: HyprlandToplevel): string {
-        return `
+        return guarded(`
             local prev = hl.get_active_window()
             -- By id, or by name for named workspaces (negative ids), as Exec.workspace
             local function selector(ws) if ws.id >= 1 then return ws.id end return 'name:' .. ws.name end
@@ -168,12 +168,22 @@ PanelWindow {
                 end
             end
             local warps = hl.get_config('cursor.no_warps')
-            hl.config({ cursor = { no_warps = true } })
+            hl.config({ cursor = { no_warps = true } })`, `
             ${lua}
             for _, ws in ipairs(shown) do hl.dispatch(hl.dsp.focus({ workspace = ws })) end
             if focusedWs then hl.dispatch(hl.dsp.focus({ workspace = focusedWs })) end
-            if prev and prev.address ~= '0x${moved.address}' then hl.dispatch(hl.dsp.focus({ window = 'address:' .. prev.address })) end
-            hl.config({ cursor = { no_warps = warps } })`;
+            if prev and prev.address ~= '0x${moved.address}' then hl.dispatch(hl.dsp.focus({ window = 'address:' .. prev.address })) end`,
+            "hl.config({ cursor = { no_warps = warps } })");
+    }
+
+    // Lua that runs `before`, `lua`, then `after` even if `lua` fails (a setting put back),
+    // its error raised after that
+    function guarded(before: string, lua: string, after: string): string {
+        return `
+            ${before}
+            local ok, err = pcall(function() ${lua} end)
+            ${after}
+            if not ok then error(err, 0) end`;
     }
 
     // In order through HyprLua, so a second drop right after the first isn't lost

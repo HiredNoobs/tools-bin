@@ -9,7 +9,8 @@ import qs.services
 PanelWindow {
     id: root
 
-    readonly property bool shown: OsdState.shown && !Theme.osdAttached
+    // Also while the bar it would hang from is hidden or covered
+    readonly property bool shown: OsdState.shown && (!Theme.osdAttached || !Screens.barSeen(OsdState.targetScreen))
 
     screen: Screens.byName(OsdState.targetScreen)
     visible: shown || pill.opacity > 0

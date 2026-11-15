@@ -1,6 +1,4 @@
 import QtQuick
-import Quickshell
-import Quickshell.Hyprland
 import qs
 import qs.components
 import qs.services
@@ -19,8 +17,8 @@ Item {
     readonly property real fillet: attached ? Theme.radius : 0
     readonly property bool open: shown && Notifications.popups.length > 0
     // Actually on screen: the bar is up, and no fullscreen window covers it (the popups are in
-    // the bar's layer). While none is, Notifications holds their timeouts.
-    readonly property bool seen: open && (QsWindow.window?.visible ?? false) && !(Hyprland.focusedMonitor?.activeWorkspace?.hasFullscreen ?? false)
+    // the bar's layer). While they aren't, Notifications holds their timeouts.
+    readonly property bool seen: open && Screens.barSeen(Screens.focusedName())
     readonly property int padding: 10
     // Notification id -> notification for each card in the list, including the ones fading out
     property var held: ({})

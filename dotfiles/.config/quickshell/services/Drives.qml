@@ -5,9 +5,9 @@ import Quickshell
 import Quickshell.Io
 
 // Removable drives (USB sticks, SD cards) via udisks: their state, open/mount/unmount/eject, and
-// mounting them when they're plugged in (or found at start), with a notification, as udiskie
-// did. Encrypted partitions (BitLocker, LUKS) unlock with a password or recovery key, then
-// mount like the rest; swap and RAID/LVM partitions are left alone.
+// mounting them when they're plugged in (or found at start), with a notification. Encrypted
+// partitions (BitLocker, LUKS) unlock with a password or recovery key, then mount like the
+// rest; swap and RAID/LVM partitions are left alone.
 Singleton {
     id: root
 

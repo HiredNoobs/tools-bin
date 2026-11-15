@@ -28,8 +28,12 @@ Singleton {
         return "";
     }
 
-    // An app by its Wayland app id or window class, through its desktop entry if it has one
+    // An app by its Wayland app id or window class, through its desktop entry if it has one.
+    // None for a window that hasn't said yet (an X11 menu just opened), which a lookup would
+    // otherwise match to some unrelated entry.
     function forApp(appId: string): string {
+        if (appId === "")
+            return "";
         // Re-run once desktop entries have loaded, so icons resolve
         DesktopEntries.applications.values.length;
         return resolve([DesktopEntries.heuristicLookup(appId)?.icon ?? "", appId]);

@@ -5,12 +5,12 @@ import Quickshell
 import Quickshell.Io
 import qs
 
-// Clipboard history for the Super+V menu, from `wl-paste --watch` (no cliphist). Kept in memory
-// only, so it's gone when the shell restarts; pictures go to a folder in $XDG_RUNTIME_DIR
-// (memory too, emptied at start). Copies a password manager marks as secret are never kept,
-// nor (ShellSettings.clipboardSkipPasswords) text that looks like a password, as not every
-// manager marks them (Bitwarden in Firefox doesn't). ShellSettings.clipboardHistory turns it
-// off (and clears it).
+// Clipboard history for the Super+V menu, from `wl-paste --watch`. Kept in memory only, so it's
+// gone when the shell restarts; pictures go to a folder in $XDG_RUNTIME_DIR (memory too,
+// emptied at start). Copies a password manager marks as secret are never kept, nor
+// (ShellSettings.clipboardSkipPasswords) text that looks like a password, as not every manager
+// marks them (Bitwarden in Firefox doesn't). ShellSettings.clipboardHistory turns it off (and
+// clears it).
 Singleton {
     id: root
 
@@ -117,10 +117,11 @@ Singleton {
 
     // Each change: "T<TAB>text", "I<TAB>path" or "S<TAB>" (a secret copy, CLIPBOARD_STATE=
     // sensitive, not kept), ended by a record separator (\x1e). A clipboard emptied by its app
-    // closing prints nothing (an app writing empty text does: see forgetNewest); a picture is
-    // kept as a picture only when no text came with it, named after its contents so a repeat is
-    // the same file. Other copies with no text (e.g. JPEG only) aren't kept. Copied text can't
-    // contain the separator (it's taken out), so it can't pass for more records.
+    // closing prints nothing (an app writing empty text does: see forgetNewest), and text that's
+    // only whitespace isn't kept. A picture is kept as a picture only when no text came with it,
+    // named after its contents so a repeat is the same file (written whole or not at all). Other
+    // copies with no text (e.g. JPEG only) aren't kept. Copied text can't contain the separator
+    // (it's taken out), so it can't pass for more records.
     //
     // It runs until qs exits (the tail) or this is stopped. wl-paste and the tail also end with
     // the bash above them (setpriv), as a config reload kills it before its trap can run. If
@@ -141,7 +142,10 @@ Singleton {
             types=$(wl-paste --list-types)
             if printf "%s\\n" "$types" | grep -q "^image/png$" && ! printf "%s\\n" "$types" | grep -q "^text/plain"; then
                 file="$0/$(wl-paste --type image/png | sha1sum | cut -c1-40).png"
-                { [ -e "$file" ] || wl-paste --type image/png > "$file"; } && printf "I\\t%s\\036" "$file"
+                if [ ! -e "$file" ]; then
+                    wl-paste --type image/png > "$file.part" && [ -s "$file.part" ] && mv "$file.part" "$file" || { rm -f "$file.part"; exit 0; }
+                fi
+                printf "I\\t%s\\036" "$file"
             elif printf "%s\\n" "$types" | grep -qE "^(text/|UTF8_STRING$|STRING$|TEXT$)"; then
                 printf "T\\t"; wl-paste --type text --no-newline | tr -d "\\036" | head -c ${root.maxBytes}; printf "\\036"
             fi
@@ -169,9 +173,9 @@ Singleton {
                 const value = data.slice(tab + 1);
                 if (kind === "S")
                     root.skippedLast = true;
-                else if (kind === "T" && value.replace(/[\s\u0000]/g, "") === "")
+                else if (kind === "T" && value.replace(/\u0000/g, "") === "")
                     root.forgetNewest();
-                else if (kind === "T")
+                else if (kind === "T" && /[^\s\u0000]/.test(value))
                     // Without a character cut in half by maxBytes (decoded as U+FFFD)
                     root.add({ text: value.replace(/\uFFFD+$/, "") });
                 else if (kind === "I" && root.isSavedImage(value))

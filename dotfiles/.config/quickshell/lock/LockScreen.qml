@@ -8,8 +8,8 @@ import qs
 // The lockscreen: a session lock with one surface per screen (see LockContent), and the
 // password checked through PAM (the `login` stack, as the fallback hyprlock.conf uses).
 // The password typed is shared, so any screen can take it. `preview()` shows the same thing in
-// an ordinary window, for trying it out without locking (unlocking there closes it; its power
-// buttons do nothing).
+// an ordinary window, for trying it out without locking: any password closes it, unchecked, so
+// trying it can't count towards pam_faillock's lockout; its power buttons do nothing.
 // While locked, a flag in Quickshell's state folder makes a restarted shell lock again at
 // once, taking over from the dead one (Hyprland's misc.allow_session_lock_restore), so a crash
 // or `pkill qs` never leaves the session open. If the shell can't start at all: switch to a
@@ -59,6 +59,10 @@ Scope {
     function submit(): void {
         if (busy || password === "")
             return;
+        if (!locked) {
+            unlocked();
+            return;
+        }
         busy = true;
         message = "";
         if (!pam.start()) {

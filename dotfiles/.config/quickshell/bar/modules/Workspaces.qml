@@ -39,7 +39,7 @@ Row {
     }
 
     // One entry per app in the workspace that has an icon: the icon and the first of its windows.
-    // Windows without one (e.g. the GPG password prompt) are left out.
+    // Windows without one (e.g. an X11 menu that hasn't named its app yet) are left out.
     function appsIn(workspace: HyprlandWorkspace): var {
         const apps = [];
         for (const window of workspace?.toplevels.values ?? []) {
@@ -154,24 +154,32 @@ Row {
                     anchors.centerIn: parent
                     spacing: 6
 
+                    // Kept by app, so a refresh doesn't make every icon again
                     Repeater {
-                        model: entry.apps
+                        model: ScriptModel {
+                            values: entry.apps.map(app => app.appId)
+                        }
 
                         // Clicking an icon focuses that app's window
                         MouseArea {
                             id: app
 
-                            required property var modelData
+                            required property string modelData
+                            // Its entry, blank while the icon is being removed
+                            readonly property var shown: entry.apps.find(a => a.appId === modelData) ?? { icon: "", window: null }
 
                             width: 16
                             height: 16
                             hoverEnabled: true
-                            onClicked: Windows.focus(modelData.window)
+                            onClicked: {
+                                if (shown.window)
+                                    Windows.focus(shown.window);
+                            }
 
                             IconImage {
                                 anchors.centerIn: parent
                                 implicitSize: app.containsMouse ? 18 : 16
-                                source: app.modelData.icon
+                                source: app.shown.icon
                                 opacity: entry.active || app.containsMouse ? 1 : 0.7
 
                                 Behavior on implicitSize {

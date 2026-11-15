@@ -18,10 +18,9 @@ Singleton {
     property var ssids: ({})
     // The last action's error, "" if it worked
     property string error: ""
-    readonly property bool busy: actions.busy
 
     function refresh(): void {
-        list.running = true;
+        list.read();
     }
 
     // Wi-Fi scanning, for whatever wants it while it's open (the network page, the
@@ -82,10 +81,11 @@ Singleton {
 
     // Runs `nmcli <args>` after any action before it, then re-reads the connections. `options`:
     // { quiet (its failure isn't reported, e.g. taking down a connection that may not be up),
-    // input (written to its stdin, for secrets), onFail (called if it fails), followUp (a later
-    // step of the same change, which leaves an earlier step's error shown) }
+    // input (written to its stdin, for secrets), onFail (called if it fails), onSuccess (called
+    // with its output if it works), followUp (a later step of the same change, which leaves an
+    // earlier step's error shown) }
     function nmcli(args: var, options: var): void {
-        const step = Object.assign({ quiet: false, input: "", onFail: null, followUp: false }, options);
+        const step = Object.assign({ quiet: false, input: "", onFail: null, onSuccess: null, followUp: false }, options);
         actions.enqueue({
             command: ["nmcli", ...args],
             input: step.input,
@@ -98,6 +98,8 @@ Singleton {
                     root.error = stderr.trim().replace(/^Error: /, "") || `nmcli failed (${code})`;
                 if (code !== 0 && step.onFail)
                     step.onFail();
+                if (code === 0 && step.onSuccess)
+                    step.onSuccess(stdout);
                 root.refresh();
             }
         });
@@ -143,13 +145,22 @@ Singleton {
 
     // A WireGuard .conf, named after the file (which must make a valid interface name, up to
     // 15 characters). NetworkManager would start it straight away and on every login, so it's
-    // left off with auto-connect off, for you to turn on.
+    // left off with auto-connect off, for you to turn on. The new profile is found by the uuid
+    // the import prints ("Connection 'wg0' (<uuid>) successfully added."), as an older one can
+    // have the same name.
     function importWireguard(path: string): void {
         const file = path.replace(/^~(?=\/|$)/, Exec.home);
-        const name = file.split("/").pop().replace(/\.conf$/, "");
-        nmcli(["connection", "import", "type", "wireguard", "file", file]);
-        nmcli(["connection", "modify", name, "connection.autoconnect", "no"], { quiet: true });
-        nmcli(["connection", "down", name], { quiet: true });
+        nmcli(["connection", "import", "type", "wireguard", "file", file], {
+            onSuccess: output => {
+                const uuid = output.match(/\(([0-9a-f-]{36})\)/)?.[1];
+                if (!uuid) {
+                    root.error = "Imported, but couldn't find the new connection to turn off";
+                    return;
+                }
+                root.nmcli(["connection", "modify", uuid, "connection.autoconnect", "no"], { followUp: true });
+                root.nmcli(["connection", "down", uuid], { quiet: true });
+            }
+        });
     }
 
     // A profile for the network, then brought up with the password on nmcli's stdin (on its
@@ -173,7 +184,7 @@ Singleton {
 
     Component.onCompleted: refresh()
 
-    Process {
+    ReadProcess {
         id: list
         command: ["nmcli", "-t", "-f", "UUID,NAME,TYPE,AUTOCONNECT,ACTIVE,DEVICE,TIMESTAMP", "connection", "show"]
         stdout: StdioCollector {

@@ -5,7 +5,7 @@ import Quickshell
 import Quickshell.Services.Notifications
 import qs
 
-// Notification daemon (replaces dunst). Notifications stay in the center until dismissed
+// The notification daemon. Notifications stay in the center until dismissed
 // (this session only); new ones also show as popups unless Do Not Disturb is on. Transient
 // ones (the app's hint) only pop up, and go once their popup does. Popups wait while no bar
 // can show them (a panel open, the bar hidden, a fullscreen window), see NotificationPopups.

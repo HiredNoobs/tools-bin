@@ -29,6 +29,8 @@ Item {
     property string userName: ""
     // Tried in turn until one loads; the name's initial if none does
     property var avatars: []
+    // Another user's (the login screen) starts from their first
+    onAvatarsChanged: avatar.attempt = 0
 
     // The password box
     property alias password: input.text

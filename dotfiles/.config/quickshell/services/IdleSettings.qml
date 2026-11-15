@@ -55,20 +55,23 @@ Singleton {
     // change at a time: one made while hypridle is still restarting waits for it (the newest
     // wins), so a delete can't land after a newer write (or the other way round). The file is
     // written as its restart starts, straight away (blockWrites), so it's there for hypridle.
+    // The restart deletes $2 if given, then runs $1 (hypridle's exec_cmd) once the old hypridle
+    // has gone, so the new one can take the ScreenSaver D-Bus name it held (apps' idle inhibit).
     function apply(): void {
+        const restart = `[ -z "$2" ] || rm -f "$2"; pkill -x hypridle; for try in $(seq 50); do pgrep -x hypridle >/dev/null || break; sleep 0.1; done; hyprctl dispatch "$1"`;
         const custom = kinds.some(kind => isCustom(kind));
         hasLocal = custom;
         if (custom) {
             const text = generate();
             hypridle.enqueue({
-                command: ["sh", "-c", `pkill -x hypridle; hyprctl dispatch "$1"`, "sh", `hl.dsp.exec_cmd(${Exec.lua("hypridle -c " + Exec.quote(localPath))})`],
+                command: ["sh", "-c", restart, "sh", `hl.dsp.exec_cmd(${Exec.lua("hypridle -c " + Exec.quote(localPath))})`, ""],
                 started: () => {
                     localFile.setText(text);
                     root.localGeneralBlock = root.generalBlock;
                 }
             });
         } else {
-            hypridle.enqueue({ command: ["sh", "-c", `rm -f "$1"; pkill -x hypridle; hyprctl dispatch 'hl.dsp.exec_cmd("hypridle")'`, "sh", localPath] });
+            hypridle.enqueue({ command: ["sh", "-c", restart, "sh", `hl.dsp.exec_cmd("hypridle")`, localPath] });
         }
     }
 

@@ -187,7 +187,8 @@ PanelWindow {
                         workspaceId: entry.modelData.id
                         label: entry.modelData.number
                         workspace: entry.modelData.workspace
-                        monitor: entry.modelData.workspace.monitor
+                        // The workspace goes if its last window closes mid-switch
+                        monitor: entry.modelData.workspace?.monitor ?? null
                         current: entry.index === 0
                         selected: entry.index === root.selected
                         live: root.shown

@@ -10,7 +10,7 @@ Item {
     id: root
 
     property string screenName
-    readonly property bool shown: OsdState.shown && Theme.osdAttached && OsdState.targetScreen === screenName
+    readonly property bool shown: OsdState.shown && Theme.osdAttached && OsdState.targetScreen === screenName && Screens.barSeen(screenName)
     readonly property real fillet: Theme.radius
 
     x: (parent.width - width) / 2

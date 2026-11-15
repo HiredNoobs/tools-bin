@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell
 import qs
 
 // A bar label with the bar's shared padding, colours and hover behaviour
@@ -8,11 +7,9 @@ Text {
 
     // Its panel is open
     property bool active: false
-    property string tooltip: ""
     readonly property alias hovered: mouse.containsMouse
 
     signal leftClicked
-    signal rightClicked
 
     // Fixed width with the glyph centred (0 = fit the text), so an icon that changes glyph
     // (e.g. the bell during Do Not Disturb) can't shift its neighbours
@@ -39,16 +36,6 @@ Text {
         id: mouse
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: event => event.button === Qt.RightButton ? root.rightClicked() : root.leftClicked()
-    }
-
-    LazyLoader {
-        active: root.tooltip !== "" && root.hovered && !root.active
-
-        Tooltip {
-            target: root
-            text: root.tooltip
-        }
+        onClicked: root.leftClicked()
     }
 }
