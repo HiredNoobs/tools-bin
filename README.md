@@ -43,7 +43,7 @@ This does add this repo to the ``$PATH``.
 ## New machine
 
 - A Debian host, VM or LXC: ``movein.sh`` (above), then ``setup bash`` or ``setup fish``. The prx-999 VMs get this from Ansible (iac-homelab's ``movein`` role), the management VM its contexts too (``mgmt.yml``).
-- Anything else: clone the repo, then ``setup bash`` / ``setup fish``. With talosconfigs in ``~/.talos/contexts/`` (iac-homelab's ``./build.sh clusters`` writes them), ``context-setup`` for the cluster tools.
+- An Arch machine: clone the repo, then ``setup bash`` / ``setup fish``. ``setup`` only knows Arch and Debian. With talosconfigs in ``~/.talos/contexts/`` (iac-homelab's ``./build.sh clusters`` writes them), ``context-setup`` for the cluster tools.
 
 ## Tools
 
