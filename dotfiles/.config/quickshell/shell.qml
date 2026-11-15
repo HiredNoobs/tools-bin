@@ -99,6 +99,7 @@ ShellRoot {
 
         Bar {
             visible: Screens.barsShown
+            covered: Screens.fullscreenOn.includes(modelData.name)
         }
     }
 
@@ -332,7 +333,8 @@ ShellRoot {
             Screens.barsShown = !Screens.barsShown;
         }
 
-        // Toggle a panel on the focused monitor's bar, bringing the bar back if it's hidden
+        // Toggle a panel on the focused monitor's bar, bringing the bar back if it's hidden and
+        // over a fullscreen window if one covers it
         function panel(name: string): void {
             Screens.barsShown = true;
             root.focusedBar()?.togglePanelByName(name);

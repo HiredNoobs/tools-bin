@@ -16,6 +16,9 @@ PanelWindow {
 
     required property ShellScreen modelData
 
+    // A fullscreen window is drawn over the bar (Screens.fullscreenOn)
+    property bool covered: false
+
     // The open panel's name, "" when closed
     property string openPanel: ""
 
@@ -119,6 +122,10 @@ PanelWindow {
 
     // Keyboard only while a panel is open (Esc to close, text fields)
     WlrLayershell.keyboardFocus: openPanel !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
+
+    // Above a fullscreen window covering the bar while a panel is open (only a key or IPC can open
+    // one then), so the panel isn't hidden beneath it
+    WlrLayershell.layer: covered && openPanel !== "" ? WlrLayer.Overlay : WlrLayer.Top
 
     mask: Region {
         item: barBackground
