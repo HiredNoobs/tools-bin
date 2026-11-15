@@ -50,7 +50,8 @@ SENTINEL_CLI=(redis-cli "${TLS[@]}" -h localhost -p 26379 --user admin)
 # -----------------------------------------------------
 
 # The admin password, from Vault. It reaches redis-cli as REDISCLI_AUTH (its environment), not
-# --pass, so it isn't in redis-cli's arguments or its warning.
+# --pass, so redis-cli doesn't warn about it. It's still an argument of kubectl exec (and of env
+# in the pod), so ps on either side shows it while a command runs.
 function admin_password {
   local password
   if ! password=$(vault kv get -mount=labv2 -field=REDIS_ADMIN_PASSWORD production/redis 2> /dev/null); then

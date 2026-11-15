@@ -19,8 +19,12 @@ function __vsecret_words
     end
 end
 
+# vsecret takes a path without a "/" as production's, so ls is offered production's folders in
+# full, and the others its secrets.
 function __vsecret_paths
-    vault kv list -format=json -mount=labv2 production 2>/dev/null | jq -r '.[]' 2>/dev/null
+    set -l filter '.[] | select(endswith("/") | not)'
+    test (__vsecret_words)[1] = ls; and set filter '.[] | select(endswith("/")) | "production/" + .'
+    vault kv list -format=json -mount=labv2 production 2>/dev/null | jq -r $filter 2>/dev/null
 end
 
 # The secret's keys, less the ones already given.

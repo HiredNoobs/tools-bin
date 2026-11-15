@@ -7,6 +7,8 @@ HERE=$(dirname "$THIS")
 
 source "$HERE/lib/logging.sh"
 
+set -euo pipefail
+
 # -----------------------------------------------------
 # Parsing args
 # -----------------------------------------------------
@@ -15,6 +17,7 @@ source "$HERE/lib/logging.sh"
 OUTDIR="$PWD"
 CA_KEY=""
 CA_CRT=""
+POSITIONAL_ARGS=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -28,6 +31,11 @@ while [[ $# -gt 0 ]]; do
 done
 
 set -- "${POSITIONAL_ARGS[@]}"
+
+if [[ $# -lt 2 ]]; then
+  log_error "Usage: make-cert <service> <hostname1> [hostname2 ...] [--outdir DIR] [--ca-key FILE] [--ca-crt FILE]"
+  exit 1
+fi
 
 SERVICE="$1"
 shift 1
@@ -44,6 +52,7 @@ CSR_FILE="${OUTDIR}/${SERVICE}.csr"
 CRT_FILE="${OUTDIR}/${SERVICE}.crt"
 
 SAN_CONFIG=$(mktemp)
+trap 'rm -f "$SAN_CONFIG"' EXIT
 
 {
   echo "[req]"
@@ -58,9 +67,11 @@ SAN_CONFIG=$(mktemp)
   echo "subjectAltName=@alt_names"
 
   echo "[alt_names]"
+  # An argument can hold several names, space separated (wildcards stay as they are)
   i=1
   for item in "${HOSTS[@]}"; do
-    for host in $item; do
+    read -ra names <<< "$item"
+    for host in "${names[@]}"; do
       echo "DNS.${i} = ${host}"
       i=$((i+1))
     done
@@ -95,8 +106,6 @@ else
     -config "$SAN_CONFIG" \
     -out "$CRT_FILE"
 fi
-
-rm -f "$SAN_CONFIG"
 
 log_info "Key:  $KEY_FILE"
 log_info "CSR:  $CSR_FILE"

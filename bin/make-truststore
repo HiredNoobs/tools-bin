@@ -7,11 +7,14 @@ HERE=$(dirname "$THIS")
 
 source "$HERE/lib/logging.sh"
 
+set -euo pipefail
+
 # -----------------------------------------------------
 # Parsing args
 # -----------------------------------------------------
 
 OUTDIR="$PWD"
+POSITIONAL_ARGS=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -23,6 +26,11 @@ while [[ $# -gt 0 ]]; do
 done
 
 set -- "${POSITIONAL_ARGS[@]}"
+
+if [[ $# -lt 2 ]]; then
+  log_error "Usage: make-truststore <truststore-name> <cert1> [cert2 ...] [--outdir DIR]"
+  exit 1
+fi
 
 TRUSTSTORE_NAME="$1"
 shift 1
@@ -41,8 +49,16 @@ if [[ -f "$PASS_FILE" ]]; then
   TRUSTSTORE_PASS=$(<"$PASS_FILE")
 else
   TRUSTSTORE_PASS=$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 32)
-  echo "$TRUSTSTORE_PASS" > "$PASS_FILE"
+  (umask 077; echo "$TRUSTSTORE_PASS" > "$PASS_FILE")
 fi
+
+# Every cert is there before the old truststore goes
+for CERT in "${CERTS[@]}"; do
+  if [ ! -f "$CERT" ]; then
+    log_error "Error: certificate file not found: $CERT"
+    exit 1
+  fi
+done
 
 if [ -f "$TS_FILE" ]; then
   log_info "Existing truststore found at $TS_FILE — removing it"
@@ -50,11 +66,6 @@ if [ -f "$TS_FILE" ]; then
 fi
 
 for CERT in "${CERTS[@]}"; do
-  if [ ! -f "$CERT" ]; then
-    log_error "Error: certificate file not found: $CERT"
-    exit 1
-  fi
-
   ALIAS=$(basename "$CERT" | sed 's/\.[^.]*$//')
 
   log_info "Importing $CERT as alias '$ALIAS'..."

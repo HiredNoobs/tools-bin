@@ -108,20 +108,3 @@ function add_user_to_group {
     sudo usermod -aG "$group" "$user"
   fi
 }
-
-function first {
-  echo "${1%% *}"
-}
-
-function list {
-  local item i
-  for item in "$@"; do
-    for i in $item; do
-      echo "  $i"
-    done
-  done
-}
-
-function count {
-  echo "$1" | wc -w
-}
