@@ -168,6 +168,18 @@ Column {
                 }
             }
         }
+
+        ChoiceRow {
+            label: "Main display"
+            description: "Has workspaces 1-10 (Super+number) and the games workspace."
+            // ↺ only while the saved main is here to go back to
+            changed: choices.includes(Monitors.savedMain) && current !== Monitors.savedMain
+            onReset: Monitors.setMain(Monitors.savedMain)
+            choices: canvas.shown.map(m => m.name)
+            current: WorkspaceRanges.main
+            format: name => root.displayName(Monitors.byName(name))
+            onChosen: name => Monitors.setMain(name)
+        }
     }
 
     Repeater {

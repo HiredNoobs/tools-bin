@@ -12,6 +12,8 @@ Singleton {
 
     // Monitor name -> first id minus one (0 for main, 10 for second, ...)
     property var offsets: ({})
+    // The main monitor's name (the one with 1-10), "" until read
+    readonly property string main: Object.keys(offsets).find(name => offsets[name] === 0) ?? ""
     // What each range is called, by offset / 10
     readonly property var titles: ["Main", "Second", "Third", "Fourth"]
 

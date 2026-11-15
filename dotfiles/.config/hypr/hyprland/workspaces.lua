@@ -6,13 +6,17 @@
 -- second 11-20 and so on. Binds address a monitor directly (Super+N main, Super+Ctrl+N second)
 -- and the bar shows each monitor's own 1-10.
 --
--- Monitors get roles (main, second, ...). A laptop's own screen is main; the others take the free
--- roles left to right (top to bottom where they line up). Apps can be placed on a role's workspace with place();
+-- Monitors get roles (main, second, ...). Main is the screen chosen in Settings › Displays while
+-- it's connected, otherwise a laptop's own screen; the others take the free roles left to right
+-- (top to bottom where they line up). Apps can be placed on a role's workspace with place();
 -- when that role's screen isn't connected (e.g. the laptop away from home) they go to the same
 -- number on the main monitor instead. Everything is re-applied when screens are plugged in or
 -- out.
 
 local M = {}
+
+-- The screen chosen as main, by name (monitors.lua sets it, saved from Settings › Displays)
+M.main_screen = nil
 
 local role_order = { "main", "second", "third", "fourth" }
 local role_index = {} -- Role -> its place in role_order
@@ -30,9 +34,12 @@ local function built_in(monitor)
     return name:find("^eDP") ~= nil or name:find("^LVDS") ~= nil or name:find("^DSI") ~= nil
 end
 
--- Who comes first for the roles: a laptop's own screen, then the rest
+-- Who comes first for the roles: the chosen main, then a laptop's own screen, then the rest
 local function rank(monitor)
-    return built_in(monitor) and 0 or 1
+    if monitor.name == M.main_screen then
+        return 0
+    end
+    return built_in(monitor) and 1 or 2
 end
 
 -- Role -> monitor name, for the screens connected right now
@@ -139,6 +146,13 @@ local function apply(move_back)
             hl.dispatch(hl.dsp.workspace.move({ workspace = workspace.id, monitor = home }))
         end
     end
+end
+
+-- Makes the screen called `name` main now (Settings › Displays), and moves every workspace to
+-- its screen
+function M.set_main(name)
+    M.main_screen = name
+    apply(true)
 end
 
 -- Called from hyprland.lua once the rules have placed their apps

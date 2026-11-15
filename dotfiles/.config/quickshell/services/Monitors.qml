@@ -22,6 +22,8 @@ Singleton {
     property bool hasSaved: false
     // Each screen's scale and rotation in the saved layout: { name: { scale, transform } }
     property var savedSpecs: ({})
+    // The main screen in the saved layout, "" when it names none
+    property string savedMain: ""
 
     function parseSaved(text: string): var {
         const specs = {};
@@ -164,6 +166,14 @@ Singleton {
         apply(name, { transform: transform });
     }
 
+    // Makes that screen the main one, with workspaces 1-10 (hypr/hyprland/workspaces.lua)
+    function setMain(name: string): void {
+        HyprLua.run(`require("hyprland.workspaces").set_main(${Exec.lua(name)})`, (ok, output) => {
+            root.lastError = ok ? "" : output;
+            WorkspaceRanges.refresh();
+        });
+    }
+
     function setVrr(name: string, on: bool): void {
         apply(name, { vrr: on ? 1 : 0 });
     }
@@ -223,7 +233,8 @@ Singleton {
 
     // A laptop screen that's off is never saved off, as the next start may have no other
     // screen: while its closed lid has it off (Lid) it's saved as it was before, otherwise it's
-    // left to the default rule
+    // left to the default rule. The main screen is saved too, so it stays main however the
+    // screens are arranged later.
     function save(): void {
         // Not a change that's waiting to be kept or undone
         if (confirming)
@@ -241,6 +252,7 @@ Singleton {
             "-- Delete this file (or use \"Use defaults\" in the panel) to go back to the default layout.",
             "",
             ...monitors.map(saved),
+            ...(WorkspaceRanges.main ? ["", `require("hyprland.workspaces").main_screen = ${Exec.lua(WorkspaceRanges.main)}`] : []),
             ""
         ];
         savedFile.setText(lines.join("\n"));
@@ -351,10 +363,12 @@ Singleton {
         onLoaded: {
             root.hasSaved = true;
             root.savedSpecs = root.parseSaved(text());
+            root.savedMain = text().match(/^require\("hyprland\.workspaces"\)\.main_screen = "([^"]*)"$/m)?.[1] ?? "";
         }
         onLoadFailed: {
             root.hasSaved = false;
             root.savedSpecs = {};
+            root.savedMain = "";
         }
     }
 }

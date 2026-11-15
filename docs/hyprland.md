@@ -27,11 +27,13 @@ The initial configuration was based on:
 - ``Super`` + ``1``-``0`` = Workspace on the main monitor (``Ctrl`` for the second, ``Alt`` to move the window there)
 - ``Super`` + ``T`` / ``W`` / ``E`` = Terminal / browser / files
 
+The main monitor is the one picked in Settings › Displays (Main display), otherwise a laptop's own screen; the others are second, third and so on from left to right.
+
 ## Machine-local files
 
 These are written from the settings window and kept out of the setup's rsync, so each machine keeps its own:
 
-- ``~/.config/hypr/monitors.lua`` = the saved monitor layout (Settings › Displays)
+- ``~/.config/hypr/monitors.lua`` = the saved monitor layout and main display (Settings › Displays)
 - ``~/.config/hypr/input.lua`` = keyboard, mouse and touchpad (Settings › Keyboard and mouse)
 - ``~/.config/hypr/appearance.lua`` = the cursor and the shell's icon theme (Settings › Appearance)
 - ``~/.config/hypr/hypridle.local.conf`` = idle timeouts (Settings › Power and idle)
