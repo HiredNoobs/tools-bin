@@ -7,7 +7,7 @@
 # -----------------------------------------------------
 
 # Starship (~/.config/starship.toml, shared with fish). Without it, a plain version of the
-# same two lines: the context and git branch, then the venv, the directory and \$.
+# same two lines: the context, then the venv, the directory, the git branch and \$.
 if command -v starship > /dev/null; then
   eval "$(starship init bash)"
 else
@@ -31,8 +31,10 @@ else
     [[ -n "$1" ]] && printf '[%s%s\[\e[0m\]]' "$color" "$1"
   }
 
+  # The branch and the venv are left for the prompt to expand, so their text is shown as it is
+  # (a branch named "$(...)" isn't run); the context is set here, its colour codes need it
   function prompt_setter {
-    PS1=$'\n╭─'"$(color_context "$(current_context)")"$'\n╰─ '"$(parse_venv)\W $(parse_git_branch)\\$ "
+    PS1=$'\n╭─'"$(color_context "$(current_context)")"$'\n╰─ ''$(parse_venv)\W $(parse_git_branch)\$ '
   }
 
   PROMPT_COMMAND=prompt_setter

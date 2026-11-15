@@ -34,7 +34,7 @@ style = 'yellow'
 format = '\[[$state( $progress_current/$progress_total)]($style)\]'
 
 # Only an active venv, not every directory with Python files in it. On the second line, before
-# the directory, as bash's (venv) was.
+# the directory.
 [python]
 format = '\($virtualenv\) '
 detect_extensions = []
