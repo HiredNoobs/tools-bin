@@ -27,8 +27,13 @@ Singleton {
         retry.restart();
     }
 
+    // The pointer stays where it is, on the shell where the window was picked
     function focus(window: HyprlandToplevel): void {
-        Hyprland.dispatch(`hl.dsp.focus({ window = "address:0x${window.address}" })`);
+        HyprLua.run(`
+            local warps = hl.get_config("cursor.no_warps")
+            hl.config({ cursor = { no_warps = true } })
+            hl.dispatch(hl.dsp.focus({ window = "address:0x${window.address}" }))
+            hl.config({ cursor = { no_warps = warps } })`);
     }
 
     function goToWorkspace(id: int): void {
