@@ -84,6 +84,62 @@ hl.window_rule({
     immediate = true,
 })
 
+-- Tiled windows on the games workspace are fullscreen: when they open there or are moved there,
+-- and again whenever they leave it (Super+Return, Super+F11 to maximise, or the app asking).
+-- Fullscreening one puts it in front; closing it brings back the one before. Moved to another
+-- workspace, a window leaves fullscreen. Floating windows (dialogs, launchers' pop-ups) are left
+-- as they are.
+
+-- All by address: windows on the games workspace; fullscreen ones being closed, as their leaving
+-- fullscreen is expected; and the timers for windows moved off it, held until they've fired
+local on_games, closing, leaving = {}, {}, {}
+
+-- Fullscreen, with the app told so too, or not
+local function set_fullscreen(address, on)
+    local window = "address:" .. address
+    if on then
+        hl.dispatch(hl.dsp.window.fullscreen_state({ internal = 2, client = 2, action = "set", window = window }))
+    else
+        -- Unlike fullscreen_state 0 0 straight after a move, this leaves the app no longer maximised
+        hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "unset", window = window }))
+    end
+end
+
+local function games_fullscreen(window)
+    local address = window.address
+    if closing[address] then
+        closing[address] = nil
+        return
+    end
+
+    local was_here = on_games[address]
+    local here = window.workspace ~= nil and window.workspace.name == "games"
+    on_games[address] = here or nil
+
+    if here and not window.floating and window.fullscreen ~= 2 then
+        set_fullscreen(address, true)
+    elseif was_here and not here then
+        -- A move takes fullscreen off and puts it back afterwards, so this waits until it's done
+        leaving[address] = hl.timer(function()
+            leaving[address] = nil
+            local moved = hl.get_window("address:" .. address)
+            if moved and not on_games[address] and moved.fullscreen ~= 0 then
+                set_fullscreen(address, false)
+            end
+        end, { timeout = 1, type = "oneshot" })
+    end
+end
+
+hl.on("window.open", games_fullscreen)
+hl.on("window.move_to_workspace", games_fullscreen)
+hl.on("window.fullscreen", games_fullscreen)
+hl.on("window.close", function(window)
+    on_games[window.address] = nil
+    if window.fullscreen ~= 0 then
+        closing[window.address] = true
+    end
+end)
+
 -- Quickshell's settings window (Super+I)
 hl.window_rule({
     match = {
