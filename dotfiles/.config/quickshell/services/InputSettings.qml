@@ -24,6 +24,22 @@ Singleton {
 
     readonly property string savedPath: `${Exec.configDir}/hypr/input.lua`
 
+    // Every layout and variant xkb knows: [{ layout, variant, name }]
+    property var allLayouts: []
+    // Whether a touchpad is plugged in (checked with each refresh)
+    property bool hasTouchpad: false
+
+    // The keyboard layouts in use, first is the default, and one variant each ("" for the
+    // layout's default)
+    readonly property var layouts: (get("input.kb_layout") ?? "").split(",").filter(s => s !== "")
+    readonly property var variants: {
+        const saved = (get("input.kb_variant") ?? "").split(",");
+        return layouts.map((_, i) => saved[i] ?? "");
+    }
+    readonly property var kbOptions: (get("input.kb_options") ?? "").split(",").filter(s => s !== "")
+    // The key that switches between layouts ("grp:…"), "" for none
+    readonly property string switchOption: kbOptions.find(o => o.startsWith("grp:")) ?? ""
+
     // The options managed here
     readonly property var options: [
         "input.kb_layout", "input.kb_variant", "input.kb_options",
@@ -99,6 +115,23 @@ Singleton {
         }
     }
 
+    function layoutName(layout: string, variant: string): string {
+        return allLayouts.find(l => l.layout === layout && l.variant === variant)?.name ?? (variant ? `${layout} (${variant})` : layout);
+    }
+
+    function setLayouts(layouts: var, variants: var): void {
+        setMany({ "input.kb_layout": layouts.join(","), "input.kb_variant": variants.join(",") });
+        // Two or more layouts need a way to switch; Alt+Shift unless one is set
+        if (layouts.length > 1 && switchOption === "")
+            setOption("grp:", "grp:alt_shift_toggle");
+    }
+
+    // Replaces the kb_options entry starting with `prefix`
+    function setOption(prefix: string, value: string): void {
+        const kept = kbOptions.filter(o => !o.startsWith(prefix));
+        set("input.kb_options", [...kept, ...(value !== "" ? [value] : [])].join(","));
+    }
+
     // { "input.touchpad.x": 1 } -> { input: { touchpad: { x: 1 } } }
     function nest(flat: var): var {
         const tree = {};
@@ -137,6 +170,7 @@ Singleton {
 
     function refresh(): void {
         query.running = true;
+        devices.running = true;
     }
 
     // In order through HyprLua: a change made while one is still running waits for it.
@@ -168,6 +202,39 @@ Singleton {
                     } catch (e) {}
                 }
                 root.values = values;
+            }
+        }
+    }
+
+    // xkb's list of layouts ("! layout") and variants ("! variant": "  intl  us: English (US, intl.)")
+    Process {
+        command: ["sh", "-c", "sed -n '/^! layout/,/^$/p;/^! variant/,/^$/p' /usr/share/X11/xkb/rules/evdev.lst"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const list = [];
+                for (const line of text.split("\n")) {
+                    const variant = line.match(/^\s+(\S+)\s+(\S+): (.+)$/);
+                    const layout = line.match(/^\s+(\S+)\s+(.+)$/);
+                    if (variant)
+                        list.push({ layout: variant[2], variant: variant[1], name: variant[3] });
+                    else if (layout)
+                        list.push({ layout: layout[1], variant: "", name: layout[2] });
+                }
+                root.allLayouts = list;
+            }
+        }
+    }
+
+    Process {
+        id: devices
+        command: ["hyprctl", "devices", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    // "…-touchpad", or a trackpad (e.g. Apple's)
+                    root.hasTouchpad = JSON.parse(text).mice.some(m => /touchpad|trackpad/i.test(m.name));
+                } catch (e) {}
             }
         }
     }

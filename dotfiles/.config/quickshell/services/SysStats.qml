@@ -4,7 +4,11 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
+// CPU, memory and temperature, read every few seconds; the disks (`readDisks()`, kept from the last
+// read so they show at once) and the host name, for the system panel
 Singleton {
+    id: root
+
     property int cpuUsage: 0
     property real memUsedGiB: 0
     property real memTotalGiB: 0
@@ -16,6 +20,14 @@ Singleton {
 
     // The last read's { idle, total } jiffies, null before the first
     property var lastCpuTimes: null
+
+    // [{ mount, size, used }] in bytes
+    property var disks: []
+    readonly property string hostname: hostnameFile.text().trim()
+
+    function readDisks(): void {
+        df.running = true;
+    }
 
     Timer {
         interval: 3000
@@ -75,5 +87,24 @@ Singleton {
         path: temperaturePath
         printErrors: false
         onLoaded: temperature = Math.round(Number(text()) / 1000)
+    }
+
+    // Real filesystems only, without the EFI/boot partition
+    Process {
+        id: df
+        command: ["df", "-B1", "--output=target,size,used", "-x", "tmpfs", "-x", "devtmpfs", "-x", "efivarfs", "-x", "overlay", "-x", "squashfs"]
+        stdout: StdioCollector {
+            // The mount point can have spaces (a drive's label), so the numbers are read from
+            // the end
+            onStreamFinished: root.disks = text.trim().split("\n").slice(1)
+                .map(line => line.trim().match(/^(.*\S)\s+(\d+)\s+(\d+)$/))
+                .filter(f => f && !f[1].startsWith("/boot") && !f[1].startsWith("/efi"))
+                .map(f => ({ mount: f[1], size: Number(f[2]), used: Number(f[3]) }))
+        }
+    }
+
+    FileView {
+        id: hostnameFile
+        path: "/etc/hostname"
     }
 }

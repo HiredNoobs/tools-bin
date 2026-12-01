@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Io
 import qs
 import qs.components
 import qs.services
@@ -11,75 +10,12 @@ import qs.services
 Column {
     id: root
 
-    // Every layout and variant xkb knows: [{ layout, variant, name }]
-    property var allLayouts: []
-    property bool hasTouchpad: false
-
-    readonly property var layouts: (InputSettings.get("input.kb_layout") ?? "").split(",").filter(s => s !== "")
-    // One per layout ("" for its default variant)
-    readonly property var variants: {
-        const saved = (InputSettings.get("input.kb_variant") ?? "").split(",");
-        return layouts.map((_, i) => saved[i] ?? "");
-    }
-    readonly property var kbOptions: (InputSettings.get("input.kb_options") ?? "").split(",").filter(s => s !== "")
-    readonly property string switchOption: kbOptions.find(o => o.startsWith("grp:")) ?? ""
-
-    function layoutName(layout: string, variant: string): string {
-        return allLayouts.find(l => l.layout === layout && l.variant === variant)?.name ?? (variant ? `${layout} (${variant})` : layout);
-    }
-
-    function setLayouts(layouts: var, variants: var): void {
-        InputSettings.setMany({ "input.kb_layout": layouts.join(","), "input.kb_variant": variants.join(",") });
-        // Two or more layouts need a way to switch; Alt+Shift unless one is set
-        if (layouts.length > 1 && switchOption === "")
-            setOption("grp:", "grp:alt_shift_toggle");
-    }
-
-    // Replaces the kb_options entry starting with `prefix`
-    function setOption(prefix: string, value: string): void {
-        const kept = kbOptions.filter(o => !o.startsWith(prefix));
-        InputSettings.set("input.kb_options", [...kept, ...(value !== "" ? [value] : [])].join(","));
-    }
-
     spacing: 24
 
     // An error from earlier in the session isn't shown again
     Component.onCompleted: {
         InputSettings.lastError = "";
         InputSettings.refresh();
-    }
-
-    // xkb's list of layouts ("! layout") and variants ("! variant": "  intl  us: English (US, intl.)")
-    Process {
-        command: ["sh", "-c", "sed -n '/^! layout/,/^$/p;/^! variant/,/^$/p' /usr/share/X11/xkb/rules/evdev.lst"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const list = [];
-                for (const line of text.split("\n")) {
-                    const variant = line.match(/^\s+(\S+)\s+(\S+): (.+)$/);
-                    const layout = line.match(/^\s+(\S+)\s+(.+)$/);
-                    if (variant)
-                        list.push({ layout: variant[2], variant: variant[1], name: variant[3] });
-                    else if (layout)
-                        list.push({ layout: layout[1], variant: "", name: layout[2] });
-                }
-                root.allLayouts = list;
-            }
-        }
-    }
-
-    Process {
-        command: ["hyprctl", "devices", "-j"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    // "…-touchpad", or a trackpad (e.g. Apple's)
-                    root.hasTouchpad = JSON.parse(text).mice.some(m => /touchpad|trackpad/i.test(m.name));
-                } catch (e) {}
-            }
-        }
     }
 
     Banner {
@@ -97,12 +33,12 @@ Column {
             property bool adding: false
             readonly property var matches: {
                 const query = search.text.trim().toLowerCase();
-                const list = query === "" ? root.allLayouts : root.allLayouts.filter(l => l.name.toLowerCase().includes(query) || l.layout === query);
+                const list = query === "" ? InputSettings.allLayouts : InputSettings.allLayouts.filter(l => l.name.toLowerCase().includes(query) || l.layout === query);
                 return list.slice(0, 60);
             }
 
             BlockHeader {
-                title: root.layouts.length > 1 ? "Layouts" : "Layout"
+                title: InputSettings.layouts.length > 1 ? "Layouts" : "Layout"
 
                 // ↺ for the layouts, their variants and the switching key together
                 PanelButton {
@@ -131,21 +67,21 @@ Column {
                 spacing: 6
 
                 Repeater {
-                    model: root.layouts
+                    model: InputSettings.layouts
 
                     PanelButton {
                         required property string modelData
                         required property int index
-                        label: `${root.layoutName(modelData, root.variants[index])}${root.layouts.length > 1 ? "  \u{F0156}" : ""}`
+                        label: `${InputSettings.layoutName(modelData, InputSettings.variants[index])}${InputSettings.layouts.length > 1 ? "  \u{F0156}" : ""}`
                         highlighted: index === 0
                         onClicked: {
-                            if (root.layouts.length <= 1)
+                            if (InputSettings.layouts.length <= 1)
                                 return;
-                            const layouts = [...root.layouts];
-                            const variants = [...root.variants];
+                            const layouts = [...InputSettings.layouts];
+                            const variants = [...InputSettings.variants];
                             layouts.splice(index, 1);
                             variants.splice(index, 1);
-                            root.setLayouts(layouts, variants);
+                            InputSettings.setLayouts(layouts, variants);
                         }
                     }
                 }
@@ -169,7 +105,7 @@ Column {
                     localExpanded: true
                     items: layoutBlock.matches.map(l => ({ label: l.name, sublabel: l.variant ? `${l.layout} · ${l.variant}` : l.layout, entry: l }))
                     onChosen: item => {
-                        root.setLayouts([...root.layouts, item.entry.layout], [...root.variants, item.entry.variant]);
+                        InputSettings.setLayouts([...InputSettings.layouts, item.entry.layout], [...InputSettings.variants, item.entry.variant]);
                         layoutBlock.adding = false;
                     }
                 }
@@ -177,12 +113,12 @@ Column {
         }
 
         ChoiceRow {
-            visible: root.layouts.length > 1
+            visible: InputSettings.layouts.length > 1
             label: "Switch layouts with"
             choices: ["grp:alt_shift_toggle", "grp:ctrl_shift_toggle", "grp:shifts_toggle", "grp:caps_toggle"]
-            current: root.switchOption
+            current: InputSettings.switchOption
             format: option => ({ "grp:alt_shift_toggle": "Alt+Shift", "grp:ctrl_shift_toggle": "Ctrl+Shift", "grp:shifts_toggle": "Both Shifts", "grp:caps_toggle": "Caps Lock" })[option]
-            onChosen: option => root.setOption("grp:", option)
+            onChosen: option => InputSettings.setOption("grp:", option)
         }
 
         OptionSlider {
@@ -264,7 +200,7 @@ Column {
     }
 
     SettingsGroup {
-        visible: root.hasTouchpad
+        visible: InputSettings.hasTouchpad
         title: "Touchpad"
 
         OptionToggle {

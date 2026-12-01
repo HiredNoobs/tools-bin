@@ -67,28 +67,14 @@ Column {
         Column {
             id: system
 
-            // [{ mount, size, used }] in bytes, read each time the tab opens
-            property var disks: []
-
             spacing: 10
+
+            // Read again each time the tab opens
+            Component.onCompleted: SysStats.readDisks()
 
             function gib(bytes: real): string {
                 const g = bytes / 1073741824;
                 return g >= 100 ? g.toFixed(0) + "G" : g.toFixed(1) + "G";
-            }
-
-            // Real filesystems only, without the EFI/boot partition
-            Process {
-                running: true
-                command: ["df", "-B1", "--output=target,size,used", "-x", "tmpfs", "-x", "devtmpfs", "-x", "efivarfs", "-x", "overlay", "-x", "squashfs"]
-                stdout: StdioCollector {
-                    // The mount point can have spaces (a drive's label), so the numbers are read
-                    // from the end
-                    onStreamFinished: system.disks = text.trim().split("\n").slice(1)
-                        .map(line => line.trim().match(/^(.*\S)\s+(\d+)\s+(\d+)$/))
-                        .filter(f => f && !f[1].startsWith("/boot") && !f[1].startsWith("/efi"))
-                        .map(f => ({ mount: f[1], size: Number(f[2]), used: Number(f[3]) }))
-                }
             }
 
             // Laptop only
@@ -142,7 +128,7 @@ Column {
             }
 
             Repeater {
-                model: system.disks
+                model: SysStats.disks
 
                 StatBar {
                     required property var modelData
@@ -319,11 +305,6 @@ Column {
                 path: "/proc/uptime"
             }
 
-            FileView {
-                id: hostname
-                path: "/etc/hostname"
-            }
-
             Timer {
                 interval: 60000
                 running: true
@@ -338,7 +319,7 @@ Column {
 
                 PanelText {
                     id: who
-                    text: `${Quickshell.env("USER")}@${hostname.text().trim()}`
+                    text: `${Quickshell.env("USER")}@${SysStats.hostname}`
                     font.bold: true
                 }
 
