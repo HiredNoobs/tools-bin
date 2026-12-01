@@ -5,14 +5,18 @@ import qs.services
 
 // "Keep these display settings?" under the clock on every screen, after a change that could
 // blank one (Monitors.guard) from the settings window or the display panel. Going back happens
-// by itself when the count runs out.
+// by itself when the count runs out. Each bar has one; where the bar is hidden or covered by a
+// fullscreen window, a `floating` one in a window of its own (DisplayConfirmWindow) shows
+// instead, in the same place.
 Rectangle {
     id: root
 
-    readonly property bool shown: Monitors.confirming
+    required property string screenName
+    property bool floating: false
+    readonly property bool shown: Monitors.confirming && Screens.barSeen(screenName) !== floating
 
     x: (parent.width - width) / 2
-    y: Theme.barHeight + Theme.panelGap
+    y: floating ? 0 : Theme.barHeight + Theme.panelGap
     width: row.implicitWidth + 32
     // Full height while it fades out, and 0 once hidden so the bar's input mask lets clicks
     // through where it was

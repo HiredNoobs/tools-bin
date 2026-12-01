@@ -271,6 +271,7 @@ PanelWindow {
     // After a display change, on every screen in case one has gone blank
     DisplayConfirm {
         id: displayConfirm
+        screenName: root.screen.name
     }
 
     // The volume/brightness pop-up, when attached to the bar

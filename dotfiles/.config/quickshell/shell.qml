@@ -103,6 +103,13 @@ ShellRoot {
         }
     }
 
+    // "Keep these display settings?" where a bar is hidden or covered
+    Variants {
+        model: Quickshell.screens
+
+        DisplayConfirmWindow {}
+    }
+
     // The system panel's Keep awake: inhibits idle (hypridle) while on, through the first
     // wallpaper window (always there, unlike the bar, which can be hidden)
     IdleInhibitor {
