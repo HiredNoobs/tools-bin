@@ -13,6 +13,8 @@
 -- home) they go to the same number on the main monitor instead. Everything is re-applied when
 -- screens are plugged in or out.
 
+local shell = require("hyprland.shell")
+
 local M = {}
 
 -- The screen chosen as main, by name (monitors.lua sets it, saved from Settings › Displays)
@@ -89,11 +91,10 @@ function M.show_second(n)
 
     -- Switching shows the workspace but focuses it, so hand focus straight back to the game,
     -- with cursor warping off throughout
-    local warps_off = hl.get_config("cursor.no_warps")
-    hl.config({ cursor = { no_warps = true } })
-    hl.dispatch(hl.dsp.focus({ workspace = M.second(n) }))
-    hl.dispatch(hl.dsp.focus({ window = "address:" .. window.address }))
-    hl.config({ cursor = { no_warps = warps_off } })
+    shell.without_warps(function()
+        hl.dispatch(hl.dsp.focus({ workspace = M.second(n) }))
+        hl.dispatch(hl.dsp.focus({ window = "address:" .. window.address }))
+    end)
 end
 
 -- Put windows matching `match` on workspace `workspace` of the monitor with `role`
