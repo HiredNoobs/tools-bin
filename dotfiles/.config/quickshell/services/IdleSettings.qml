@@ -9,8 +9,8 @@ import Quickshell.Io
 // written to ~/.config/hypr/hypridle.local.conf (this machine's own, like monitors.lua), which
 // hyprland.lua's autostart runs hypridle with when it exists, and hypridle is restarted to
 // pick them up. Resetting everything deletes the local file. The local file carries a copy of
-// hypridle.conf's general { } block (how to lock, what to do around sleep); when that block
-// has changed since (a dotfiles update), the local file is written again at start.
+// hypridle.conf's general { } block (how to lock, what to do around sleep) and its listeners'
+// commands; when either has changed since (a dotfiles update), it's written again at start.
 Singleton {
     id: root
 
@@ -20,11 +20,13 @@ Singleton {
     readonly property var kinds: ["lock", "screen", "suspend"]
     // { lock: { battery, ac }, screen: {…}, suspend: {…} }
     property var defaults: ({})
+    // What each kind does, as hypridle.conf's listeners have it: { lock: { run, resume }, … }
+    property var actions: ({})
     property var values: ({})
-    // The default config's general { } block, copied into the local one, and the one the local
-    // file has ("" until both are read)
+    // The default config's general { } block, copied into the local one ("" until read), and the
+    // local file as last read or written
     property string generalBlock: ""
-    property string localGeneralBlock: ""
+    property string localText: ""
     property bool hasLocal: false
     property bool defaultLoaded: false
     property bool localLoaded: false
@@ -67,7 +69,7 @@ Singleton {
                 command: ["sh", "-c", restart, "sh", `hl.dsp.exec_cmd(${Exec.lua("hypridle -c " + Exec.quote(localPath))})`, ""],
                 started: () => {
                     localFile.write(text);
-                    root.localGeneralBlock = root.generalBlock;
+                    root.localText = text;
                 }
             });
         } else {
@@ -78,10 +80,11 @@ Singleton {
         }
     }
 
-    // At start, once both files are read: a local file with an older general block is written
-    // again (its timeouts unchanged)
-    function checkGeneral(): void {
-        if (defaultLoaded && localLoaded && hasLocal && generalBlock !== "" && localGeneralBlock !== generalBlock)
+    // At start, once both files are read: a local file made from an older hypridle.conf (its
+    // general block or its commands since changed by a dotfiles update) is written again, its
+    // timeouts unchanged
+    function checkLocal(): void {
+        if (defaultLoaded && localLoaded && hasLocal && generalBlock !== "" && localText !== generate())
             apply();
     }
 
@@ -89,29 +92,43 @@ Singleton {
         return text.match(/^general\s*\{[\s\S]*?^\}/m)?.[0] ?? "";
     }
 
-    // { lock: { battery, ac }, … } from a hypridle config's listeners
-    function parse(text: string): var {
-        const result = { lock: { battery: 0, ac: 0 }, screen: { battery: 0, ac: 0 }, suspend: { battery: 0, ac: 0 } };
+    // A hypridle config's listeners: [{ kind, battery, timeout, run, resume }], those that
+    // lock, turn the screen off or suspend
+    function listeners(text: string): var {
         // Up to the block's own closing brace, on a line of its own (commands contain braces)
         const blocks = text.match(/^listener\s*\{[\s\S]*?^\}/gm) ?? [];
-        for (const block of blocks) {
-            const timeout = parseInt(block.match(/timeout\s*=\s*(\d+)/)?.[1] ?? "0");
-            const action = block.match(/on-timeout\s*=\s*(.*)/)?.[1] ?? "";
-            const kind = action.includes("lock-session") ? "lock" : action.includes("dpms") ? "screen" : action.includes("suspend") ? "suspend" : "";
-            if (kind === "")
-                continue;
-            const battery = /condition_cmd\s*=\s*!\s*systemd-ac-power/.test(block);
-            result[kind][battery ? "battery" : "ac"] = timeout;
-        }
+        return blocks.map(block => {
+            const run = block.match(/on-timeout\s*=\s*(.*)/)?.[1].trim() ?? "";
+            return {
+                kind: run.includes("lock-session") ? "lock" : run.includes("dpms") ? "screen" : run.includes("suspend") ? "suspend" : "",
+                battery: /condition_cmd\s*=\s*!\s*systemd-ac-power/.test(block),
+                timeout: parseInt(block.match(/timeout\s*=\s*(\d+)/)?.[1] ?? "0"),
+                run: run,
+                resume: block.match(/on-resume\s*=\s*(.*)/)?.[1].trim() ?? ""
+            };
+        }).filter(listener => listener.kind !== "");
+    }
+
+    // { lock: { battery, ac }, … } from a hypridle config
+    function parse(text: string): var {
+        const result = { lock: { battery: 0, ac: 0 }, screen: { battery: 0, ac: 0 }, suspend: { battery: 0, ac: 0 } };
+        for (const listener of listeners(text))
+            result[listener.kind][listener.battery ? "battery" : "ac"] = listener.timeout;
         return result;
     }
 
+    // { lock: { run, resume }, … } from a hypridle config, for the kinds it has
+    function parseActions(text: string): var {
+        const result = {};
+        for (const listener of listeners(text))
+            result[listener.kind] = { run: listener.run, resume: listener.resume };
+        return result;
+    }
+
+    // The local config: the default's general block, and a listener for each timeout set, doing
+    // what the default's listeners of that kind do (none for a kind it has no listener for)
     function generate(): string {
-        const actions = {
-            lock: { run: "loginctl lock-session", name: "Lock" },
-            screen: { run: `hyprctl dispatch 'hl.dsp.dpms({ action = "disable" })'`, resume: `hyprctl dispatch 'hl.dsp.dpms({ action = "enable" })'`, name: "Screen off" },
-            suspend: { run: "systemctl suspend", name: "Suspend" }
-        };
+        const names = { lock: "Lock", screen: "Screen off", suspend: "Suspend" };
         const lines = [
             "# Idle timeouts set in Quickshell's settings window (Power and idle). hypridle runs",
             "# with this file instead of hypridle.conf while it exists; delete it (or reset the",
@@ -123,17 +140,17 @@ Singleton {
         for (const kind of kinds) {
             for (const power of ["battery", "ac"]) {
                 const seconds = get(kind, power);
-                if (seconds <= 0)
-                    continue;
                 const action = actions[kind];
-                lines.push(`# ${action.name} after ${seconds / 60} minutes ${power === "battery" ? "on battery" : "plugged in"}`);
+                if (seconds <= 0 || !action)
+                    continue;
+                lines.push(`# ${names[kind]} after ${seconds / 60} minutes ${power === "battery" ? "on battery" : "plugged in"}`);
                 lines.push("listener {");
                 lines.push(`    timeout = ${seconds}`);
                 // Checked each minute, so plugging in or out while idle is noticed
                 lines.push(`    condition_cmd = ${power === "battery" ? "! " : ""}systemd-ac-power`);
                 lines.push("    condition_retry = 60");
                 lines.push(`    on-timeout = ${action.run}`);
-                if (action.resume)
+                if (action.resume !== "")
                     lines.push(`    on-resume = ${action.resume}`);
                 lines.push("}", "");
             }
@@ -147,11 +164,12 @@ Singleton {
         printErrors: false
         onLoaded: {
             root.defaults = root.parse(text());
+            root.actions = root.parseActions(text());
             root.generalBlock = root.generalOf(text());
             if (!root.hasLocal)
                 root.values = root.defaults;
             root.defaultLoaded = true;
-            root.checkGeneral();
+            root.checkLocal();
         }
     }
 
@@ -165,9 +183,9 @@ Singleton {
                 return;
             root.hasLocal = true;
             root.values = root.parse(text());
-            root.localGeneralBlock = root.generalOf(text());
+            root.localText = text();
             root.localLoaded = true;
-            root.checkGeneral();
+            root.checkLocal();
         }
         onLoadFailed: {
             root.hasLocal = false;
