@@ -365,29 +365,15 @@ Column {
                 }
             }
 
-            // Power profile, when power-profiles-daemon is installed (going by powerprofilesctl)
+            // Power mode, when power-profiles-daemon is installed
             Row {
                 id: profileRow
 
-                readonly property var profiles: [
-                    { profile: PowerProfile.PowerSaver, icon: "\u{F032A}", name: "Saver" },
-                    { profile: PowerProfile.Balanced, icon: "\u{F0A9F}", name: "Balanced" },
-                    { profile: PowerProfile.Performance, icon: "\u{F04C5}", name: "Performance" }
-                ].filter(p => p.profile !== PowerProfile.Performance || PowerProfiles.hasPerformanceProfile)
+                readonly property var profiles: PowerModes.modes
 
-                visible: profilesCheck.present
+                visible: PowerModes.available
                 width: parent.width
                 spacing: 8
-
-                Process {
-                    id: profilesCheck
-
-                    property bool present: false
-
-                    command: ["sh", "-c", "command -v powerprofilesctl"]
-                    running: true
-                    onExited: code => present = code === 0
-                }
 
                 Repeater {
                     model: profileRow.profiles

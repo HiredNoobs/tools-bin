@@ -59,8 +59,7 @@ Column {
 
     VolumeRow {
         node: Pipewire.defaultAudioSource
-        icon: "\u{F130}"
-        mutedIcon: "\u{F131}"
+        microphone: true
         devices: root.inputs
         devicesKey: "input"
         onDeviceChosen: device => Pipewire.preferredDefaultAudioSource = device
@@ -176,17 +175,16 @@ Column {
         }
     }
 
-    // Mute button, slider, percentage and (with `devices`) a drop-down of devices to switch to,
-    // with an optional name (and dim detail) above. With a `node` it shows and sets that node's
-    // volume; without one, it shows `volume` and `muted` as given, and the owner applies
-    // volumeSet and muteToggled. With `expandable`, its chevron emits expandToggled instead of
+    // A VolumeSlider and (with `devices`) a drop-down of devices to switch to, with an optional
+    // name (and dim detail) above. With `expandable`, its chevron emits expandToggled instead of
     // opening a device list.
     component VolumeRow: Column {
         id: volumeRow
 
-        property PwNode node: null
-        property string icon: "\u{F028}"
-        property string mutedIcon: "\u{EEE8}"
+        property alias node: slider.node
+        property alias volume: slider.volume
+        property alias muted: slider.muted
+        property alias microphone: slider.microphone
         property string label: ""
         property string sublabel: ""
         property var devices: null
@@ -217,20 +215,8 @@ Column {
         ]
         readonly property int dropdownWidth: hasDevices || expandable ? 36 + 10 : 0
 
-        property bool muted: node?.audio?.muted ?? false
-        property real volume: node?.audio?.volume ?? 0
-
         width: root.width
         spacing: 4
-
-        onVolumeSet: value => {
-            if (node?.audio)
-                node.audio.volume = value;
-        }
-        onMuteToggled: {
-            if (node?.audio)
-                node.audio.muted = !muted;
-        }
 
         Row {
             visible: volumeRow.label !== ""
@@ -259,40 +245,11 @@ Column {
             width: parent.width
             spacing: 10
 
-            PanelButton {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 36
-                icon: volumeRow.muted ? volumeRow.mutedIcon : volumeRow.icon
-                highlighted: volumeRow.muted
-                onClicked: volumeRow.muteToggled()
-            }
-
-            Slider {
+            VolumeSlider {
                 id: slider
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width - 36 - 38 - 20 - volumeRow.dropdownWidth
-                to: AudioNodes.maxVolume
-                value: volumeRow.volume
-                onMoved: value => volumeRow.volumeSet(value)
-
-                // 100%, when the slider goes beyond it: above is boosted and may distort
-                Rectangle {
-                    visible: AudioNodes.maxVolume > 1
-                    x: slider.width / AudioNodes.maxVolume - 1
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 2
-                    height: 12
-                    radius: 1
-                    color: Theme.subtext
-                }
-            }
-
-            // Wide enough for "100%"; amber when boosted
-            PanelText {
-                anchors.verticalCenter: parent.verticalCenter
-                width: 38
-                text: `${Math.round(volumeRow.volume * 100)}%`
-                color: volumeRow.volume > 1.005 ? Theme.warning : Theme.subtext
+                width: parent.width - volumeRow.dropdownWidth
+                onVolumeSet: value => volumeRow.volumeSet(value)
+                onMuteToggled: volumeRow.muteToggled()
             }
 
             PickerButton {

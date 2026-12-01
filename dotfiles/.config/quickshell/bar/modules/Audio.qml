@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Services.Pipewire
+import qs
 import qs.components
 
 // Speaker icon showing mute and volume level, or the device's own icon (headphones, a headset…)
@@ -29,7 +30,7 @@ BarText {
     }
 
     visible: sink !== null
-    text: muted ? "\u{EEE8}" : sinkIcon
+    text: muted ? Theme.audioIcon(false, true) : sinkIcon
 
     // Needed for the node's audio properties to be populated
     PwObjectTracker {

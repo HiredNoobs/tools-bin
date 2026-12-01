@@ -31,6 +31,13 @@ Singleton {
         return wifiIcons[Math.max(0, Math.min(4, Math.floor(strength * 5)))];
     }
 
+    // A speaker (an output, an app) or a microphone (an input, a recording app), muted or not
+    function audioIcon(microphone: bool, muted: bool): string {
+        if (microphone)
+            return muted ? "\u{F131}" : "\u{F130}";
+        return muted ? "\u{EEE8}" : "\u{F028}";
+    }
+
     readonly property string fontFamily: "CodeNewRoman Nerd Font Propo"
     readonly property int fontSize: 15
     readonly property int panelFontSize: 14

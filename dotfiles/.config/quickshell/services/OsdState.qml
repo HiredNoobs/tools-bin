@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Services.Pipewire
+import qs
 
 // The on-screen display for the volume, mic mute and brightness keys (keybinds.lua calls `qs ipc
 // call osd …`, see shell.qml). The change is made here, so volume keeps to Settings › Sound's limit
@@ -36,9 +37,7 @@ Singleton {
     readonly property string icon: {
         if (kind === "brightness")
             return "\u{F00DF}";
-        if (kind === "mic")
-            return muted ? "\u{F131}" : "\u{F130}";
-        return muted ? "\u{EEE8}" : "\u{F028}";
+        return Theme.audioIcon(kind === "mic", muted);
     }
 
     function show(kind: string, screen: string): void {

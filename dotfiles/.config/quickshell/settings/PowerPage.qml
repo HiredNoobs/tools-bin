@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Io
 import Quickshell.Services.UPower
 import qs
 import qs.components
@@ -16,7 +15,6 @@ Column {
     readonly property bool battery: Battery.present
     // The lid's and low battery's actions, by the name they're saved as
     readonly property var actionLabels: ({ "screen-off": "Screen off", suspend: "Suspend", lock: "Lock", poweroff: "Power off", nothing: "Nothing" })
-    property bool profilesAvailable: false
 
     function formatDuration(seconds: int): string {
         if (seconds <= 0)
@@ -30,14 +28,8 @@ Column {
 
     spacing: 24
 
-    Process {
-        command: ["sh", "-c", "command -v powerprofilesctl"]
-        running: true
-        onExited: code => root.profilesAvailable = code === 0
-    }
-
     SettingsGroup {
-        visible: root.profilesAvailable
+        visible: PowerModes.available
         title: "Power mode"
 
         ChoiceRow {
@@ -45,9 +37,9 @@ Column {
             description: "Saver lowers performance for battery life; Performance the opposite."
             changed: PowerProfiles.profile !== PowerProfile.Balanced
             onReset: PowerProfiles.profile = PowerProfile.Balanced
-            choices: [PowerProfile.PowerSaver, PowerProfile.Balanced, ...(PowerProfiles.hasPerformanceProfile ? [PowerProfile.Performance] : [])]
+            choices: PowerModes.modes.map(mode => mode.profile)
             current: PowerProfiles.profile
-            format: profile => profile === PowerProfile.PowerSaver ? "Saver" : profile === PowerProfile.Balanced ? "Balanced" : "Performance"
+            format: profile => PowerModes.nameOf(profile)
             onChosen: profile => PowerProfiles.profile = profile
         }
     }

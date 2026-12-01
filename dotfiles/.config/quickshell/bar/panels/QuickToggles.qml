@@ -56,7 +56,7 @@ Column {
             toggle: () => ShellSettings.keepAwake = !ShellSettings.keepAwake
         },
         ...(root.mic?.audio ? [{
-            icon: root.mic.audio.muted ? "\u{F036D}" : "\u{F036C}",
+            icon: Theme.audioIcon(true, root.mic.audio.muted),
             label: "Microphone",
             on: !root.mic.audio.muted,
             toggle: () => root.mic.audio.muted = !root.mic.audio.muted

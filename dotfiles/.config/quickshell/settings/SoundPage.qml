@@ -176,60 +176,11 @@ Column {
         }
     }
 
-    // Mute, a slider up to 100% (150% with boosting allowed, marked at 100%), and the percentage.
-    // The mute button is a speaker for an output, a microphone for an input or a recording app.
-    component VolumeControl: Row {
-        id: volumeControl
-
-        property PwNode node
-        readonly property bool muted: node?.audio?.muted ?? false
-        readonly property real volume: node?.audio?.volume ?? 0
-        readonly property bool output: node?.type === PwNodeType.AudioSink
-
+    // A device's or recording app's volume (VolumeSlider), the mute button a speaker for an
+    // output and a microphone for an input or a recording app
+    component VolumeControl: VolumeSlider {
+        microphone: node?.type !== PwNodeType.AudioSink
         width: parent.width
-        spacing: 10
-
-        PanelButton {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 36
-            icon: volumeControl.output ? (volumeControl.muted ? "\u{EEE8}" : "\u{F028}") : (volumeControl.muted ? "\u{F131}" : "\u{F130}")
-            highlighted: volumeControl.muted
-            onClicked: {
-                if (volumeControl.node?.audio)
-                    volumeControl.node.audio.muted = !volumeControl.muted;
-            }
-        }
-
-        Slider {
-            id: slider
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - 36 - 46 - 20
-            to: AudioNodes.maxVolume
-            value: volumeControl.volume
-            onMoved: value => {
-                if (volumeControl.node?.audio)
-                    volumeControl.node.audio.volume = value;
-            }
-
-            // 100%: above it is boosted, and may distort
-            Rectangle {
-                visible: AudioNodes.maxVolume > 1
-                x: slider.width / AudioNodes.maxVolume - 1
-                anchors.verticalCenter: parent.verticalCenter
-                width: 2
-                height: 12
-                radius: 1
-                color: Theme.subtext
-            }
-        }
-
-        PanelText {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 46
-            horizontalAlignment: Text.AlignRight
-            text: `${Math.round(volumeControl.volume * 100)}%`
-            color: volumeControl.volume > 1.005 ? Theme.warning : Theme.subtext
-        }
     }
 
     // An output or input: name, default or "Make default", volume, port and (inputs) level
