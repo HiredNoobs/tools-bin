@@ -11,13 +11,9 @@ import qs.services
 Column {
     id: root
 
-    readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
+    readonly property BluetoothAdapter adapter: BluetoothControl.adapter
     readonly property bool on: adapter?.enabled ?? false
-    readonly property var devices: adapter?.devices.values ?? []
-    // Connected first, then by name
-    readonly property var paired: devices.filter(d => d.paired || d.bonded)
-        .sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name))
-    readonly property var nearby: devices.filter(d => !d.paired && !d.bonded && d.deviceName !== "")
+    readonly property var paired: BluetoothControl.paired
 
     // Devices opened here stay open for the session (PanelState); forgotten ones are dropped
     readonly property var deviceKeys: paired.map(d => `bluetooth:${d.address}`)
@@ -74,7 +70,9 @@ Column {
         title: "My devices"
 
         Repeater {
-            model: root.paired
+            model: ScriptModel {
+                values: root.paired
+            }
 
             DeviceBlock {
                 required property BluetoothDevice modelData
@@ -105,10 +103,9 @@ Column {
             }
         }
 
-        // While scanning, and a device still pairing after it stops (so it can be cancelled)
         Repeater {
             model: ScriptModel {
-                values: root.adapter?.discovering ? root.nearby : root.nearby.filter(d => d.pairing)
+                values: BluetoothControl.pairable
             }
 
             SettingRow {
@@ -118,7 +115,7 @@ Column {
 
                 PanelButton {
                     label: modelData.pairing ? "Cancel" : "Pair"
-                    onClicked: modelData.pairing ? modelData.cancelPair() : modelData.pair()
+                    onClicked: BluetoothControl.togglePairing(modelData)
                 }
             }
         }
@@ -130,7 +127,7 @@ Column {
         id: block
 
         property BluetoothDevice device
-        readonly property bool busy: device.state === BluetoothDeviceState.Connecting || device.state === BluetoothDeviceState.Disconnecting
+        readonly property bool busy: BluetoothControl.busy(device)
 
         spacing: 12
 

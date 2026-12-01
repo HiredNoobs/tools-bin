@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Dialogs
+import Quickshell
 import Quickshell.Io
 import Quickshell.Networking
 import qs
@@ -13,9 +14,8 @@ import qs.services
 Column {
     id: root
 
-    readonly property var devices: Networking.devices.values
-    readonly property var wifiDevice: devices.find(d => d.type === DeviceType.Wifi) ?? null
-    readonly property var wiredDevice: devices.find(d => d.type === DeviceType.Wired) ?? null
+    readonly property var wifiDevice: NetworkConnections.wifiDevice
+    readonly property var wiredDevice: NetworkConnections.wiredDevice
     readonly property var currentNetwork: wifiDevice?.networks.values.find(n => n.connected) ?? null
     readonly property var inRange: wifiDevice?.networks.values.map(n => n.name) ?? []
 
@@ -38,15 +38,6 @@ Column {
     onConnectionKeysChanged: {
         if (connectionKeys.length > 0)
             PanelState.pruneByPrefix("settings", "network:", connectionKeys);
-    }
-
-    function connectTo(network: var): void {
-        if (network.security === WifiSecurityType.Open) {
-            passwordNetwork = null;
-            network.connect();
-        } else {
-            passwordNetwork = passwordNetwork === network ? null : network;
-        }
     }
 
     function ago(ms: real): string {
@@ -127,7 +118,11 @@ Column {
         title: "Available networks"
 
         Repeater {
-            model: root.available
+            // Blocks are kept for the same networks (not made again with each scan, which would
+            // lose a password being typed)
+            model: ScriptModel {
+                values: root.available
+            }
 
             SettingsBlock {
                 id: availableBlock
@@ -144,7 +139,7 @@ Column {
                     PanelButton {
                         visible: !availableBlock.connecting
                         label: availableBlock.askingPassword ? "Cancel" : "Connect"
-                        onClicked: root.connectTo(availableBlock.modelData)
+                        onClicked: root.passwordNetwork = NetworkConnections.connectTo(availableBlock.modelData, root.passwordNetwork)
                     }
                 }
 
@@ -155,10 +150,12 @@ Column {
                     onCancelled: root.passwordNetwork = null
                 }
 
+                // A rejected password asks again
                 Connections {
                     target: availableBlock.modelData
                     function onConnectionFailed(reason) {
-                        NetworkConnections.error = `Couldn't connect to ${availableBlock.modelData.name}: ${ConnectionFailReason.toString(reason)}`;
+                        if (NetworkConnections.failed(availableBlock.modelData, reason))
+                            root.passwordNetwork = availableBlock.modelData;
                     }
                 }
             }
@@ -176,15 +173,15 @@ Column {
         title: "Saved networks"
 
         Repeater {
-            model: root.savedWifi
+            model: ScriptModel {
+                values: root.savedWifi.map(c => c.uuid)
+            }
 
             ConnectionBlock {
-                required property var modelData
-                connection: modelData
                 // By the network it's for, which its name needn't be
-                readonly property bool inRange: root.inRange.includes(NetworkConnections.ssidOf(modelData))
-                status: modelData.active ? "Connected" : inRange ? "In range" : root.ago(modelData.lastUsed)
-                canConnect: !modelData.active && inRange
+                readonly property bool inRange: root.inRange.includes(NetworkConnections.ssidOf(connection))
+                status: connection.active ? "Connected" : inRange ? "In range" : root.ago(connection.lastUsed)
+                canConnect: !connection.active && inRange
             }
         }
 
@@ -268,13 +265,13 @@ Column {
         }
 
         Repeater {
-            model: root.savedWired
+            model: ScriptModel {
+                values: root.savedWired.map(c => c.uuid)
+            }
 
             ConnectionBlock {
-                required property var modelData
-                connection: modelData
-                status: modelData.active ? "Connected" : root.ago(modelData.lastUsed)
-                canConnect: !modelData.active && (root.wiredDevice?.hasLink ?? false)
+                status: connection.active ? "Connected" : root.ago(connection.lastUsed)
+                canConnect: !connection.active && (root.wiredDevice?.hasLink ?? false)
             }
         }
     }
@@ -283,13 +280,13 @@ Column {
         title: "WireGuard VPN"
 
         Repeater {
-            model: root.wireguard
+            model: ScriptModel {
+                values: root.wireguard.map(c => c.uuid)
+            }
 
             ConnectionBlock {
-                required property var modelData
-                connection: modelData
                 vpn: true
-                status: modelData.active ? "Connected" : "Off"
+                status: connection.active ? "Connected" : "Off"
             }
         }
 
@@ -365,14 +362,14 @@ Column {
         }
     }
 
-    // A device's live details from nmcli: addresses, and for Wi-Fi the band and speed
+    // A device's live details: addresses, and for Wi-Fi the band and speed
     component DeviceDetails: Column {
         id: details
 
-        property string device
-        property bool wifi: false
-        property var info: ({})
-        property var radio: ({})
+        property alias device: deviceInfo.device
+        property alias wifi: deviceInfo.wifi
+        readonly property var info: deviceInfo.info
+        readonly property var radio: deviceInfo.radio
 
         readonly property var addresses: info["IP4.ADDRESS"] ?? []
         readonly property var dns: info["IP4.DNS"] ?? []
@@ -380,47 +377,9 @@ Column {
         width: parent.width
         spacing: 4
 
-        Timer {
-            interval: 4000
-            running: details.visible && details.device !== ""
-            repeat: true
-            triggeredOnStart: true
-            onTriggered: {
-                deviceShow.running = true;
-                if (details.wifi)
-                    wifiList.running = true;
-            }
-        }
-
-        Process {
-            id: deviceShow
-            command: ["nmcli", "-t", "-f", "GENERAL.HWADDR,IP4.ADDRESS,IP4.GATEWAY,IP4.DNS,IP6.ADDRESS", "device", "show", details.device]
-            stdout: StdioCollector {
-                onStreamFinished: details.info = NetworkConnections.parseShow(text)
-            }
-        }
-
-        // The connected network's line from the scan list (marked "*")
-        Process {
-            id: wifiList
-            command: ["nmcli", "-t", "-f", "IN-USE,SIGNAL,CHAN,FREQ,RATE,SECURITY", "device", "wifi", "list", "ifname", details.device, "--rescan", "no"]
-            stdout: StdioCollector {
-                onStreamFinished: {
-                    const line = text.split("\n").find(l => l.startsWith("*"));
-                    if (!line) {
-                        details.radio = {};
-                        return;
-                    }
-                    const [, signal, channel, frequency, rate, security] = NetworkConnections.splitFields(line);
-                    const mhz = parseInt(frequency);
-                    details.radio = {
-                        signal: `${signal}%`,
-                        band: `${mhz >= 5900 ? "6" : mhz >= 4900 ? "5" : "2.4"} GHz · channel ${channel}`,
-                        rate: rate,
-                        security: security || "Open"
-                    };
-                }
-            }
+        DeviceInfo {
+            id: deviceInfo
+            active: details.visible
         }
 
         Detail { label: "Signal"; value: details.radio.signal ?? "" }
@@ -434,12 +393,16 @@ Column {
         Detail { label: "MAC address"; value: details.info["GENERAL.HWADDR"] ?? "" }
     }
 
-    // A saved connection: name and status, expanding (remembered for the session) to its
-    // auto-connect, IP and DNS settings, and Connect / Disconnect / Forget
+    // A saved connection, by its uuid (a Repeater's `modelData`, so the block and any edits being
+    // made in it last while the list is read again): name and status, expanding (remembered for
+    // the session) to its auto-connect, IP and DNS settings, and Connect / Disconnect / Forget
     component ConnectionBlock: SettingsBlock {
         id: block
 
-        property var connection
+        required property string modelData
+        // The latest read of it (a stand-in for the moment between it being forgotten and its
+        // block going)
+        readonly property var connection: NetworkConnections.byUuid(modelData) ?? ({ uuid: modelData, name: "", active: false, autoconnect: false, lastUsed: 0 })
         property string status
         property bool canConnect: false
         // A VPN: an on/off switch in place of Connect, and no IP settings (the config has them)

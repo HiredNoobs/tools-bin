@@ -4,12 +4,20 @@ import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
 
-// Bluetooth on/off and scanning, shared by the connectivity panel, Settings › Bluetooth and the
-// control centre's tile, plus how a device is shown (its glyph and status line).
+// Bluetooth on/off, scanning and the device lists, shared by the connectivity panel, Settings ›
+// Bluetooth and the control centre's tile, plus how a device is shown (its glyph and status
+// line).
 Singleton {
     id: root
 
     readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
+    readonly property var devices: adapter?.devices.values ?? []
+    // Paired devices, connected first, then by name
+    readonly property var paired: devices.filter(d => d.paired || d.bonded)
+        .sort((a, b) => (b.connected - a.connected) || a.name.localeCompare(b.name))
+    // Devices to pair: those found while scanning, and one still pairing after it stops (so it
+    // can be cancelled)
+    readonly property var pairable: devices.filter(d => !d.paired && !d.bonded && d.deviceName !== "" && (adapter.discovering || d.pairing))
 
     // What wants scanning for devices (the panel, the settings page). The adapter scans while
     // anything does, so one closing doesn't stop the other's scan; a scan already going when
@@ -56,6 +64,19 @@ Singleton {
             adapter.discovering = false;
             startedScan = false;
         }
+    }
+
+    // Pairs a device, or cancels pairing it
+    function togglePairing(device: BluetoothDevice): void {
+        if (device.pairing)
+            device.cancelPair();
+        else
+            device.pair();
+    }
+
+    // Connecting or disconnecting
+    function busy(device: BluetoothDevice): bool {
+        return device.state === BluetoothDeviceState.Connecting || device.state === BluetoothDeviceState.Disconnecting;
     }
 
     // BlueZ's device icon names to glyphs

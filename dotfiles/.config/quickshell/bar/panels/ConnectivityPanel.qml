@@ -13,9 +13,8 @@ Column {
     signal closeRequested
 
     // Wi-Fi
-    readonly property var devices: Networking.devices.values
-    readonly property var wifiDevice: devices.find(d => d.type === DeviceType.Wifi) ?? null
-    readonly property var wiredDevice: devices.find(d => d.type === DeviceType.Wired) ?? null
+    readonly property var wifiDevice: NetworkConnections.wifiDevice
+    readonly property var wiredDevice: NetworkConnections.wiredDevice
     // Connected first, then by signal in whole bars (so rows don't swap places with every
     // small change while scanning), then by name
     readonly property var networks: {
@@ -27,27 +26,8 @@ Column {
     property var passwordNetwork: null
 
     // Bluetooth
-    readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
+    readonly property BluetoothAdapter adapter: BluetoothControl.adapter
     readonly property bool bluetoothOn: adapter?.enabled ?? false
-    readonly property var btDevices: adapter?.devices.values ?? []
-    readonly property var pairedDevices: btDevices.filter(d => d.paired || d.bonded)
-    readonly property var newDevices: btDevices.filter(d => !d.paired && !d.bonded && d.deviceName !== "")
-
-    function connectTo(network: var): void {
-        if (network.connected)
-            return;
-        // Clicking the network again hides its password field
-        if (passwordNetwork === network) {
-            passwordNetwork = null;
-            return;
-        }
-        if (network.known || network.security === WifiSecurityType.Open) {
-            passwordNetwork = null;
-            network.connect();
-        } else {
-            passwordNetwork = network;
-        }
-    }
 
     function run(action: var): void {
         action();
@@ -138,7 +118,7 @@ Column {
                             return networkEntry.secured ? "Secured" : "Open";
                         }
                         selected: networkEntry.modelData.connected
-                        onClicked: root.connectTo(networkEntry.modelData)
+                        onClicked: root.passwordNetwork = NetworkConnections.connectTo(networkEntry.modelData, root.passwordNetwork)
 
                         Row {
                             spacing: 8
@@ -167,11 +147,11 @@ Column {
                         onCancelled: root.passwordNetwork = null
                     }
 
-                    // A saved password that's rejected asks again
+                    // A rejected password asks again
                     Connections {
                         target: networkEntry.modelData
                         function onConnectionFailed(reason) {
-                            if (reason === ConnectionFailReason.NoSecrets)
+                            if (NetworkConnections.failed(networkEntry.modelData, reason))
                                 root.passwordNetwork = networkEntry.modelData;
                         }
                     }
@@ -227,28 +207,27 @@ Column {
         spacing: 2
 
         PanelText {
-            visible: root.pairedDevices.length === 0
+            visible: BluetoothControl.paired.length === 0
             text: "No paired devices"
             dim: true
         }
 
         Repeater {
             model: ScriptModel {
-                values: root.pairedDevices
+                values: BluetoothControl.paired
             }
 
             ListRow {
                 id: deviceRow
 
                 required property BluetoothDevice modelData
-                readonly property bool busy: modelData.state === BluetoothDeviceState.Connecting || modelData.state === BluetoothDeviceState.Disconnecting
 
                 width: parent.width
                 icon: BluetoothControl.deviceIcon(modelData)
                 label: modelData.name
                 sublabel: BluetoothControl.status(modelData)
                 selected: modelData.connected
-                clickable: !busy
+                clickable: !BluetoothControl.busy(modelData)
                 onClicked: modelData.connected ? modelData.disconnect() : modelData.connect()
 
                 // Twice, within 3 seconds
@@ -275,10 +254,9 @@ Column {
             onClicked: BluetoothControl.toggleDiscovering(root)
         }
 
-        // While scanning, and a device still pairing after it stops
         Repeater {
             model: ScriptModel {
-                values: root.adapter?.discovering ? root.newDevices : root.newDevices.filter(d => d.pairing)
+                values: BluetoothControl.pairable
             }
 
             ListRow {
@@ -293,9 +271,8 @@ Column {
                 clickable: false
 
                 PanelButton {
-                    visible: !newDeviceRow.modelData.pairing
-                    label: "Pair"
-                    onClicked: newDeviceRow.modelData.pair()
+                    label: newDeviceRow.modelData.pairing ? "Cancel" : "Pair"
+                    onClicked: BluetoothControl.togglePairing(newDeviceRow.modelData)
                 }
             }
         }

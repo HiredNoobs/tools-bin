@@ -3,12 +3,18 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Networking
 
 // NetworkManager's saved connections through nmcli, for Settings › Network: what Quickshell's
 // Networking API doesn't cover (networks out of range, IP and DNS settings, hidden networks).
-// Actions run one at a time; a failure's message is kept in `error` for the page to show.
+// Actions run one at a time; a failure's message is kept in `error` for the page to show. Also
+// what the page and the connectivity panel share about the Wi-Fi networks in range: the devices,
+// scanning, connecting, and what a failed connection does.
 Singleton {
     id: root
+
+    readonly property var wifiDevice: Networking.devices.values.find(d => d.type === DeviceType.Wifi) ?? null
+    readonly property var wiredDevice: Networking.devices.values.find(d => d.type === DeviceType.Wired) ?? null
 
     // [{ uuid, name, type ("802-11-wireless", "802-3-ethernet"…), autoconnect, active,
     //    device, lastUsed (ms, 0 if never) }]
@@ -35,6 +41,35 @@ Singleton {
             before.scannerEnabled = false;
         if (device)
             device.scannerEnabled = true;
+    }
+
+    // Connects to a network in range when it needs no password (open, or saved), and gives the
+    // network whose password field should show: this one if it needs a password, none if its
+    // field was showing already (clicking it again hides the field), `asking` unchanged if it's
+    // connected
+    function connectTo(network: var, asking: var): var {
+        if (network.connected)
+            return asking;
+        if (asking === network)
+            return null;
+        if (network.known || network.security === WifiSecurityType.Open) {
+            network.connect();
+            return null;
+        }
+        return network;
+    }
+
+    // A network in range that couldn't connect: true when its password was rejected or is
+    // missing, for asking again; any other reason is kept in `error`
+    function failed(network: var, reason: int): bool {
+        if (reason === ConnectionFailReason.NoSecrets)
+            return true;
+        error = `Couldn't connect to ${network.name}: ${ConnectionFailReason.toString(reason)}`;
+        return false;
+    }
+
+    function byUuid(uuid: string): var {
+        return connections.find(c => c.uuid === uuid) ?? null;
     }
 
     // The network a Wi-Fi connection is for (its name until read)
