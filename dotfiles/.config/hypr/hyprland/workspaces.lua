@@ -135,15 +135,21 @@ local function apply(move_back)
         keep(hl.window_rule({ match = placement.match, workspace = target .. " silent" }))
     end
 
-    -- A screen coming back gets its workspaces back (they moved to another while it was gone)
+    -- A screen coming back gets its workspaces back (they moved to another while it was gone), and
+    -- games follows main
     if not move_back then
         return
     end
     for _, workspace in ipairs(hl.get_workspaces()) do
-        local index = workspace.id > 0 and math.floor((workspace.id - 1) / 10) + 1 or nil
-        local home = index and assigned[role_order[index] or ""]
+        -- Named workspaces have no id here, so games is moved by its name
+        local target, home
+        if workspace.name == "games" then
+            target, home = "name:games", assigned.main
+        elseif workspace.id and workspace.id > 0 then
+            target, home = workspace.id, assigned[role_order[math.floor((workspace.id - 1) / 10) + 1] or ""]
+        end
         if home and workspace.monitor and workspace.monitor.name ~= home then
-            hl.dispatch(hl.dsp.workspace.move({ workspace = workspace.id, monitor = home }))
+            hl.dispatch(hl.dsp.workspace.move({ workspace = target, monitor = home }))
         end
     end
 end
