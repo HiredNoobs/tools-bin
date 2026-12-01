@@ -98,10 +98,8 @@ PanelWindow {
     function describe(ws: HyprlandWorkspace): var {
         if (ws.id < 1)
             return { id: ws.id, title: ws.name.charAt(0).toUpperCase() + ws.name.slice(1), number: "", workspace: ws };
-        const ranged = Object.keys(WorkspaceRanges.offsets).length > 0;
-        const number = ranged ? WorkspaceRanges.numberOf(ws.id) : String(ws.id);
-        const title = ranged ? (WorkspaceRanges.titleOf(ws.id) || "Workspace") : "Workspace";
-        return { id: ws.id, title: `${title} ${number}`, number: number, workspace: ws };
+        const number = WorkspaceRanges.numberOf(ws.id);
+        return { id: ws.id, title: `${WorkspaceRanges.titleOf(ws.id) || "Workspace"} ${number}`, number: number, workspace: ws };
     }
 
     // Shown only when Alt is held a moment, so a quick tap doesn't flash

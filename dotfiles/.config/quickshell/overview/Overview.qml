@@ -49,39 +49,15 @@ PanelWindow {
     property point dragPosition
     property var dropTarget: null
 
-    // One per monitor by role:
-    // [{ title, monitor, offset, entries: [{ id, label, workspace, foreign }] }]
-    readonly property var rows: {
-        const offsets = WorkspaceRanges.offsets;
-        const monitors = Hyprland.monitors.values;
-        let named = Object.entries(offsets).map(([name, offset]) => ({ name: name, offset: offset }));
-        // No workspace rules: just number the monitors in order
-        if (named.length === 0)
-            named = monitors.map((m, index) => ({ name: m.name, offset: index * 10 }));
-        named.sort((a, b) => a.offset - b.offset);
-
-        const existing = Hyprland.workspaces.values.filter(ws => !ws.name.startsWith("special:"));
-
-        return named.map(({ name, offset }) => {
-            const monitor = monitors.find(m => m.name === name) ?? null;
-            const own = id => id > offset && id <= offset + 10;
-            const entries = [];
-            for (let n = 1; n <= 10; n++) {
-                const id = offset + n;
-                const workspace = existing.find(ws => ws.id === id) ?? null;
-                if (n <= 5 || workspace)
-                    entries.push({ id: id, label: String(n), workspace: workspace, foreign: false });
-            }
-            // From another range but sitting here (e.g. the second screen's while it's unplugged)
-            existing.filter(ws => ws.monitor === monitor && !own(ws.id)).sort((a, b) => a.id - b.id).forEach(ws => entries.push({
-                id: ws.id,
-                label: ws.id > 0 ? WorkspaceRanges.numberOf(ws.id) : ws.name,
-                workspace: ws,
-                foreign: true
-            }));
-            return { title: WorkspaceRanges.titles[offset / 10] ?? name, monitor: monitor, offset: offset, entries: entries };
-        });
-    }
+    // One per monitor by role, its workspaces as the bar lists them:
+    // [{ name, title, monitor, offset, entries (WorkspaceRanges.entriesFor) }]
+    readonly property var rows: WorkspaceRanges.ranges.map(range => ({
+                name: range.monitor,
+                title: range.title,
+                monitor: Hyprland.monitors.values.find(m => m.name === range.monitor) ?? null,
+                offset: range.offset,
+                entries: WorkspaceRanges.entriesFor(range.monitor)
+            }))
 
     readonly property int maxTiles: Math.max(1, ...rows.map(row => row.entries.length))
 
@@ -292,38 +268,48 @@ PanelWindow {
             }
         }
 
+        // Made only while open; rows and tiles are kept by monitor and workspace name, so a
+        // workspace coming or going only adds or removes its own tile
         Repeater {
-            model: root.rows
+            model: ScriptModel {
+                values: root.open ? root.rows.map(row => row.name) : []
+            }
 
             Column {
                 id: rowColumn
 
-                required property var modelData
-                required property int index
+                required property string modelData
+                readonly property int index: root.rows.findIndex(row => row.name === modelData)
+                // Its row, blank while it's being removed
+                readonly property var row: root.rows[index] ?? { title: "", monitor: null, entries: [] }
 
                 spacing: 8
 
                 PanelSection {
-                    text: rowColumn.modelData.title
+                    text: rowColumn.row.title
                 }
 
                 Row {
                     spacing: 14
 
                     Repeater {
-                        model: rowColumn.modelData.entries
+                        model: ScriptModel {
+                            values: rowColumn.row.entries.map(entry => entry.name)
+                        }
 
                         Row {
                             id: tile
 
-                            required property var modelData
-                            required property int index
+                            required property string modelData
+                            readonly property int index: rowColumn.row.entries.findIndex(entry => entry.name === modelData)
+                            // Its entry, blank while it's being removed
+                            readonly property var entry: rowColumn.row.entries[index] ?? { id: 0, label: "", workspace: null, foreign: false }
 
                             spacing: 14
 
                             // Before the first workspace from another range
                             Rectangle {
-                                visible: tile.modelData.foreign && (tile.index === 0 || !rowColumn.modelData.entries[tile.index - 1].foreign)
+                                visible: tile.entry.foreign && !(rowColumn.row.entries[tile.index - 1]?.foreign ?? false)
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 2
                                 height: preview.height * 0.6
@@ -334,16 +320,16 @@ PanelWindow {
                             WorkspacePreview {
                                 id: preview
                                 width: content.tileWidth
-                                workspaceId: tile.modelData.id
-                                label: tile.modelData.label
-                                workspace: tile.modelData.workspace
-                                monitor: rowColumn.modelData.monitor
-                                current: Hyprland.focusedWorkspace?.id === tile.modelData.id
+                                workspaceId: tile.entry.id
+                                label: tile.entry.label
+                                workspace: tile.entry.workspace
+                                monitor: rowColumn.row.monitor
+                                current: Hyprland.focusedWorkspace?.id === tile.entry.id
                                 selected: root.filter === "" && root.selectedRow === rowColumn.index && root.selectedIndex === tile.index
                                 filter: root.filter
                                 selectedWindow: root.selectedWindow
                                 live: root.open
-                                onClicked: root.goToWorkspace(tile.modelData.id)
+                                onClicked: root.goToWorkspace(tile.entry.id)
                                 onWindowClicked: toplevel => root.focusWindow(toplevel)
                                 onWindowDragged: (toplevel, position) => {
                                     root.draggedWindow = toplevel;
