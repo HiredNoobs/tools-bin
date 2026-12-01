@@ -50,7 +50,8 @@ Singleton {
     property int revertIn: 0
     readonly property bool confirming: revertTo !== null
 
-    // Before a risky change: remember the layout (unless already waiting) and (re)start the count
+    // As a risky change is made: remember the layout (unless already waiting) and (re)start the
+    // count
     function guard(): void {
         if (!revertTo)
             revertTo = monitors.map(m => specOf(m));
@@ -72,7 +73,7 @@ Singleton {
         // Turn screens on before any are turned off, so one always stays on. On ones say so:
         // hl.monitor merges, so a screen the change turned off would otherwise stay off
         const ordered = [...specs.filter(s => !s.disabled).map(s => Object.assign({ disabled: false }, s)), ...specs.filter(s => s.disabled)];
-        run(ordered.map(spec => luaSpec(spec)).join("\n"));
+        change(() => ordered.map(spec => luaSpec(spec)).join("\n"));
     }
 
     function refresh(): void {
@@ -109,64 +110,67 @@ Singleton {
         return { output: monitor.name, mode: monitor.mode, position: `${monitor.x}x${monitor.y}`, scale: monitor.scale, transform: monitor.transform, vrr: monitor.vrr ? 1 : 0, mirror: monitor.mirrorOf };
     }
 
-    // The other enabled screens pinned as they are. Rules with an automatic position (the
-    // default one in general.lua) are placed again whenever any monitor changes, which can move
-    // a screen that wasn't touched. Their full settings are stated: a new rule for one output
-    // with only a position would leave the rest (scale!) to Hyprland's defaults.
-    function pinOthers(name: string): string {
-        return enabledMonitors.filter(m => m.name !== name).map(m => luaSpec(enabledSpec(m))).join("\n");
+    // `spec` for its screen, with the other enabled screens pinned as they are. Rules with an
+    // automatic position (the default one in general.lua) are placed again whenever any monitor
+    // changes, which can move a screen that wasn't touched. Their full settings are stated: a new
+    // rule for one output with only a position would leave the rest (scale!) to Hyprland's
+    // defaults.
+    function pinnedLua(spec: var): string {
+        const others = enabledMonitors.filter(m => m.name !== spec.output).map(m => luaSpec(enabledSpec(m)));
+        return [...others, luaSpec(spec)].join("\n");
     }
 
-    // hl.monitor merges into the output's existing rule, so live changes state everything
-    // explicitly: a leftover `disabled = true` or `mirror` would otherwise stick
-    function apply(name: string, changes: var): void {
-        const monitor = byName(name);
-        if (!monitor)
-            return;
-        run(pinOthers(name) + "\n" + luaSpec(Object.assign(enabledSpec(monitor), { disabled: false }, changes)));
+    // A screen's settings with `changes`. hl.monitor merges into the output's existing rule, so
+    // everything is stated: a leftover `disabled = true` or `mirror` would otherwise stick.
+    function changeLua(monitor: var, changes: var): string {
+        return pinnedLua(Object.assign(enabledSpec(monitor), { disabled: false }, changes));
+    }
+
+    // `risky`: undone unless kept (guard)
+    function apply(name: string, changes: var, risky: bool): void {
+        change(() => {
+            const monitor = byName(name);
+            if (!monitor)
+                return "";
+            if (risky)
+                guard();
+            return changeLua(monitor, changes);
+        });
     }
 
     function setEnabled(name: string, on: bool): void {
-        const monitor = byName(name);
-        if (!monitor)
-            return;
-        if (!on) {
-            if (enabledMonitors.length <= 1) {
+        // Back on: preferred mode, placed automatically
+        const spec = on ? { output: name, mode: "preferred", position: "auto", scale: 1, mirror: "", disabled: false } : { output: name, disabled: true };
+        change(() => {
+            if (!on && enabledMonitors.length <= 1) {
                 lastError = "Can't turn off the only active screen";
-                return;
+                return "";
             }
             guard();
-            setOffQuietly(name);
-            return;
-        }
-        // Back on: preferred mode, placed automatically
-        guard();
-        run(pinOthers(name) + "\n" + luaSpec({ output: name, mode: "preferred", position: "auto", scale: 1, mirror: "", disabled: false }));
+            return pinnedLua(spec);
+        });
     }
 
     // Turning a screen off or back on to a known spec without asking to keep it (the laptop
     // screen when its lid closes and opens, see Lid)
     function setOffQuietly(name: string): void {
-        run(pinOthers(name) + "\n" + luaSpec({ output: name, disabled: true }));
+        change(() => pinnedLua({ output: name, disabled: true }));
     }
 
     function restoreQuietly(spec: var): void {
-        run(pinOthers(spec.output) + "\n" + luaSpec(Object.assign({ disabled: false }, spec)));
+        change(() => pinnedLua(Object.assign({ disabled: false }, spec)));
     }
 
     function setMode(name: string, mode: string): void {
-        guard();
-        apply(name, { mode: mode });
+        apply(name, { mode: mode }, true);
     }
 
     function setScale(name: string, scale: real): void {
-        guard();
-        apply(name, { scale: scale });
+        apply(name, { scale: scale }, true);
     }
 
     function setTransform(name: string, transform: int): void {
-        guard();
-        apply(name, { transform: transform });
+        apply(name, { transform: transform }, true);
     }
 
     // Makes that screen the main one, with workspaces 1-10 (hypr/hyprland/workspaces.lua)
@@ -180,40 +184,40 @@ Singleton {
     }
 
     function setVrr(name: string, on: bool): void {
-        apply(name, { vrr: on ? 1 : 0 });
+        apply(name, { vrr: on ? 1 : 0 }, false);
     }
 
     // Show the same picture as another screen ("" stops mirroring)
     function setMirror(name: string, target: string): void {
-        if (target !== "")
-            guard();
-        apply(name, { mirror: target });
+        apply(name, { mirror: target }, target !== "");
     }
 
     // Top-left corner in the layout, in logical pixels (from dragging in the settings window)
     function setPosition(name: string, x: int, y: int): void {
-        apply(name, { position: `${Math.round(x)}x${Math.round(y)}`, mirror: "" });
+        apply(name, { position: `${Math.round(x)}x${Math.round(y)}`, mirror: "" }, false);
     }
 
-    // relation: "left", "right", "above", "below" or "mirror", relative to otherOf(name)
+    // relation: "left", "right", "above", "below" or "mirror", relative to otherOf(name), where
+    // they both are when the change is made
     function arrange(name: string, relation: string): void {
-        const monitor = byName(name);
-        const other = otherOf(name);
-        if (!monitor || !other)
-            return;
-        if (relation === "mirror") {
-            guard();
-            apply(name, { mirror: other.name });
-            return;
-        }
-        const positions = {
-            "right": [other.x + other.logicalWidth, other.y],
-            "left": [other.x - monitor.logicalWidth, other.y],
-            "above": [other.x, other.y - monitor.logicalHeight],
-            "below": [other.x, other.y + other.logicalHeight]
-        };
-        const [x, y] = positions[relation];
-        apply(name, { position: `${Math.round(x)}x${Math.round(y)}`, mirror: "" });
+        change(() => {
+            const monitor = byName(name);
+            const other = otherOf(name);
+            if (!monitor || !other)
+                return "";
+            if (relation === "mirror") {
+                guard();
+                return changeLua(monitor, { mirror: other.name });
+            }
+            const positions = {
+                "right": [other.x + other.logicalWidth, other.y],
+                "left": [other.x - monitor.logicalWidth, other.y],
+                "above": [other.x, other.y - monitor.logicalHeight],
+                "below": [other.x, other.y + other.logicalHeight]
+            };
+            const [x, y] = positions[relation];
+            return changeLua(monitor, { position: `${Math.round(x)}x${Math.round(y)}`, mirror: "" });
+        });
     }
 
     // Which arrangement the monitor is currently in, for highlighting
@@ -270,14 +274,42 @@ Singleton {
         refreshTimer.restart();
     }
 
-    // In order through HyprLua: a change made while one is still running (the lid closing just
-    // after a click in the panel) waits for it
-    function run(lua: string): void {
+    // Changes go one at a time, each made only once the one before has been applied and the
+    // monitors read again: each states the other screens as they are (pinnedLua), so one worked
+    // out earlier could undo the change before it (the lid closing just after a click in the
+    // panel). `build()` gives the change's Lua, "" for nothing to do.
+    property var queued: []
+    property bool changing: false
+
+    function change(build: var): void {
+        queued = [...queued, build];
+        nextChange();
+    }
+
+    function nextChange(): void {
+        if (changing || queued.length === 0)
+            return;
+        const build = queued[0];
+        queued = queued.slice(1);
+        const lua = build();
+        if (lua === "") {
+            nextChange();
+            return;
+        }
+        changing = true;
         HyprLua.run(lua, (ok, output) => {
             root.lastError = ok ? "" : output;
-            refreshTimer.restart();
             repaintTimer.restart();
+            settleTimer.restart();
         });
+    }
+
+    function read(json: string): void {
+        try {
+            parse(json);
+        } catch (e) {
+            lastError = "Couldn't read monitors";
+        }
     }
 
     function parse(json: string): void {
@@ -317,12 +349,27 @@ Singleton {
         id: query
         command: ["hyprctl", "monitors", "all", "-j"]
         stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    root.parse(text);
-                } catch (e) {
-                    root.lastError = "Couldn't read monitors";
-                }
+            onStreamFinished: root.read(text)
+        }
+    }
+
+    // The monitors read once a change has been applied; the next change is made after that
+    Timer {
+        id: settleTimer
+        interval: 300
+        onTriggered: settledQuery.running = true
+    }
+
+    Process {
+        id: settledQuery
+        command: query.command
+        stdout: StdioCollector {
+            onStreamFinished: root.read(text)
+        }
+        onRunningChanged: {
+            if (!running) {
+                root.changing = false;
+                root.nextChange();
             }
         }
     }
