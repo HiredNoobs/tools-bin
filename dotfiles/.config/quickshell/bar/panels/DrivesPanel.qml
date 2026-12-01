@@ -15,13 +15,13 @@ Column {
     property bool closeWhenEmpty: true
 
     readonly property int driveCount: Drives.drives.length
-    // Also when opened with none (IPC)
+    // Also when opened with none (IPC): a moment after it's made, once its loader is listening
     function closeIfEmpty(): void {
         if (closeWhenEmpty && driveCount === 0)
             closeRequested();
     }
     onDriveCountChanged: closeIfEmpty()
-    Component.onCompleted: closeIfEmpty()
+    Component.onCompleted: Qt.callLater(closeIfEmpty)
 
     width: 340
     spacing: 10

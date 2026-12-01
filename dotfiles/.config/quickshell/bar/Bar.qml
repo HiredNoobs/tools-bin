@@ -21,6 +21,8 @@ PanelWindow {
 
     // The open panel's name, "" when closed
     property string openPanel: ""
+    // A panel hanging under the middle of the bar is open
+    readonly property bool middleOpen: ["calendar", "launcher", "screenshot", "wallpaper"].includes(openPanel)
 
     function togglePanel(name: string, item: Item): void {
         if (openPanel === name) {

@@ -40,15 +40,29 @@ def theme_dirs(name):
     return [os.path.join(d, name) for d in ICON_DIRS if os.path.isdir(os.path.join(d, name))]
 
 
+@functools.cache
+def index_theme(directory):
+    """A theme's index.theme as {section: {key: value}} ({} without one)."""
+    sections, section = {}, None
+    try:
+        with open(os.path.join(directory, "index.theme"), encoding="utf-8", errors="replace") as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith("[") and line.endswith("]"):
+                    section = sections.setdefault(line[1:-1], {})
+                elif section is not None and "=" in line:
+                    key, value = line.split("=", 1)
+                    section.setdefault(key.strip(), value.strip())
+    except OSError:
+        pass
+    return sections
+
+
 def inherits(name):
     for d in theme_dirs(name):
-        try:
-            with open(os.path.join(d, "index.theme"), encoding="utf-8", errors="replace") as f:
-                for line in f:
-                    if line.startswith("Inherits="):
-                        return [t.strip() for t in line.split("=", 1)[1].split(",") if t.strip()]
-        except OSError:
-            pass
+        parents = index_theme(d).get("Icon Theme", {}).get("Inherits")
+        if parents:
+            return [t.strip() for t in parents.split(",") if t.strip()]
     return []
 
 
@@ -56,20 +70,50 @@ def inherits(name):
 # Icons
 # -----------------------------------------------------
 
-def size_score(path):
-    """Lower is better: scalable, then the size nearest 48 (larger first)."""
-    if "scalable" in path:
-        return 0
-    sizes = [int(s) for s in re.findall(r"/(\d+)(?:x\d+)?(?:@\dx)?/", path)]
-    if not sizes:
-        return 50
-    size = sizes[0]
+def size_score(size):
+    """Lower is better: the size nearest 48, larger first."""
     return abs(size - WANTED_SIZE) + (0.5 if size < WANTED_SIZE else 0)
 
 
+def folder_score(section):
+    """size_score for an index.theme folder: a scalable one that covers 48 comes first; one for
+    a high-density screen (Scale=2) comes after the plain one of its size."""
+    def number(key, default):
+        try:
+            return int(section[key])
+        except (KeyError, ValueError):
+            return default
+
+    size = number("Size", 0)
+    if section.get("Type") == "Scalable":
+        low, high = number("MinSize", size), number("MaxSize", size)
+        if low <= WANTED_SIZE <= high:
+            return -1
+        size = low if WANTED_SIZE < low else high
+    return size_score(size) + (0.25 if number("Scale", 1) != 1 else 0)
+
+
 @functools.cache
-def index(theme):
-    """Icon name -> best file, for one theme (not what it inherits)."""
+def folders(theme):
+    """A theme's icon folders (not what it inherits), best size first, as its index.theme lists
+    them, leaving out symbolic ones; None when it lists none."""
+    found = []
+    for d in theme_dirs(theme):
+        sections = index_theme(d)
+        listed = sections.get("Icon Theme", {})
+        for sub in ",".join([listed.get("Directories", ""), listed.get("ScaledDirectories", "")]).split(","):
+            sub = sub.strip()
+            if not sub or "symbolic" in sub:
+                continue
+            found.append((folder_score(sections.get(sub, {})), os.path.join(d, sub)))
+    found.sort(key=lambda entry: entry[0])
+    return [path for _, path in found] if found else None
+
+
+@functools.cache
+def walked(theme):
+    """Icon name -> best file, found by looking through every file of a theme whose index.theme
+    lists no folders (slow: a big theme has tens of thousands)."""
     best = {}
     for d in theme_dirs(theme):
         for root, _, files in os.walk(d, followlinks=True):
@@ -80,10 +124,24 @@ def index(theme):
                 if ext not in (".svg", ".png") or stem.endswith("-symbolic"):
                     continue
                 path = os.path.join(root, file)
-                score = size_score(path)
+                sizes = [int(s) for s in re.findall(r"/(\d+)(?:x\d+)?(?:@\dx)?/", path)]
+                score = size_score(sizes[0]) if sizes else -1 if "scalable" in path else 50
                 if stem not in best or score < best[stem][0]:
                     best[stem] = (score, path)
     return {name: path for name, (_, path) in best.items()}
+
+
+def find(theme, name):
+    """One theme's file for an icon name (not what it inherits), None if it has none."""
+    listed = folders(theme)
+    if listed is None:
+        return walked(theme).get(name)
+    for folder in listed:
+        for ext in (".svg", ".png"):
+            path = os.path.join(folder, name + ext)
+            if os.path.exists(path):
+                return path
+    return None
 
 
 def lookup(theme, names, seen=None):
@@ -91,10 +149,10 @@ def lookup(theme, names, seen=None):
     if theme in seen:
         return None
     seen.add(theme)
-    found = index(theme)
     for name in names:
-        if name in found:
-            return found[name]
+        path = find(theme, name)
+        if path:
+            return path
     for parent in inherits(theme):
         if parent != "hicolor":
             path = lookup(parent, names, seen)

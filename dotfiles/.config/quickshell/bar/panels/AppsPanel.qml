@@ -15,13 +15,13 @@ Column {
     // Close when the last app quits (off inside the control centre, which switches tab instead)
     property bool closeWhenEmpty: true
 
-    // Also when opened with none (IPC)
+    // Also when opened with none (IPC): a moment after it's made, once its loader is listening
     function closeIfEmpty(): void {
         if (closeWhenEmpty && items.length === 0)
             closeRequested();
     }
     onItemsChanged: closeIfEmpty()
-    Component.onCompleted: closeIfEmpty()
+    Component.onCompleted: Qt.callLater(closeIfEmpty)
 
     width: 300
     spacing: 6

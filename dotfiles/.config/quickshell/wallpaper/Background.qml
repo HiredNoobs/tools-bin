@@ -4,8 +4,8 @@ import Quickshell.Wayland
 import qs
 import qs.services
 
-// The wallpaper on one screen, on the background layer under everything. A new wallpaper loads
-// behind the old one and fades in over it; the old one is then dropped.
+// The wallpaper on one screen, on the background layer under everything. Each wallpaper,
+// including the first, loads over the one showing and fades in; the old one is then dropped.
 PanelWindow {
     id: root
 
@@ -26,10 +26,26 @@ PanelWindow {
     property Image front: first
     property Image back: second
 
+    // The one fading in becomes the one showing
+    function swap(): void {
+        const old = front;
+        front = back;
+        back = old;
+        old.source = "";
+    }
+
+    Component.onCompleted: back.source = Wallpaper.source
+
     Connections {
         target: Wallpaper
 
         function onSourceChanged(): void {
+            // One still fading in shows in full at once, so the new one fades in over it
+            if (fade.running) {
+                fade.stop();
+                root.back.opacity = 1;
+                root.swap();
+            }
             root.back.opacity = 0;
             root.back.z = 1;
             root.front.z = 0;
@@ -59,7 +75,6 @@ PanelWindow {
 
     Picture {
         id: first
-        source: Wallpaper.source
     }
 
     Picture {
@@ -74,11 +89,6 @@ PanelWindow {
         to: 1
         duration: 600
         easing.type: Easing.InOutQuad
-        onFinished: {
-            const old = root.front;
-            root.front = root.back;
-            root.back = old;
-            old.source = "";
-        }
+        onFinished: root.swap()
     }
 }

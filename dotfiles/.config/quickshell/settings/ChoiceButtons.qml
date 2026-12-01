@@ -2,7 +2,9 @@ import QtQuick
 import qs.components
 
 // A row of buttons for picking one of a few values, the current one lit. `format` turns a
-// value into its label; `isEnabled` greys out values that can't be picked now.
+// value into its label; `isEnabled` greys out values that can't be picked now. The values are
+// compared with ===, so they're strings, numbers or booleans: a Repeater gives its delegates
+// copies of JS objects, which never equal the original.
 Row {
     id: choiceButtons
 

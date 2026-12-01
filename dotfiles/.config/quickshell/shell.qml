@@ -103,6 +103,12 @@ ShellRoot {
         }
     }
 
+    Binding {
+        target: Screens
+        property: "middleTaken"
+        value: bars.instances.filter(bar => bar.middleOpen).map(bar => bar.modelData.name)
+    }
+
     // "Keep these display settings?" where a bar is hidden or covered
     Variants {
         model: Quickshell.screens

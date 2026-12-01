@@ -277,12 +277,19 @@ Column {
                 dim: true
             }
 
+            // By name (ChoiceButtons compares choices with ===)
             ChoiceButtons {
-                choices: deviceBlock.portInfo?.ports ?? []
-                current: choices.find(port => port.name === deviceBlock.portInfo.active)
-                format: port => port.available ? port.description : `${port.description} (unplugged)`
-                isEnabled: port => port.available
-                onChosen: port => AudioCards.setPort(deviceBlock.device, port.name)
+                readonly property var ports: deviceBlock.portInfo?.ports ?? []
+
+                function port(name: string): var {
+                    return ports.find(port => port.name === name);
+                }
+
+                choices: ports.map(port => port.name)
+                current: deviceBlock.portInfo?.active ?? ""
+                format: name => port(name).available ? port(name).description : `${port(name).description} (unplugged)`
+                isEnabled: name => port(name).available
+                onChosen: name => AudioCards.setPort(deviceBlock.device, name)
             }
         }
 
