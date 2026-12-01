@@ -29,7 +29,6 @@ BarText {
         return formFactors[sink?.properties["device.form-factor"]] ?? levels[level];
     }
 
-    visible: sink !== null
     text: muted ? Theme.audioIcon(false, true) : sinkIcon
 
     // Needed for the node's audio properties to be populated

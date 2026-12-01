@@ -3,15 +3,14 @@ import Quickshell.Services.SystemTray
 import qs
 import qs.components
 
-// One icon standing in for all tray apps, hidden when none are running. Opens the apps
-// panel (wired up in Bar.qml). A dot shows when any app needs attention (e.g. unread messages).
+// One icon standing in for all tray apps, there while any are running (see RightPanels). Opens
+// the apps panel (wired up in Bar.qml). A dot shows when any app needs attention (e.g. unread messages).
 BarText {
     id: root
 
     readonly property var items: SystemTray.items.values
     readonly property bool needsAttention: items.some(item => item.status === Status.NeedsAttention)
 
-    visible: items.length > 0
     text: Theme.appsIcon
 
     Rectangle {

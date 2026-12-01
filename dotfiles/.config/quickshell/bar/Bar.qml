@@ -76,30 +76,38 @@ PanelWindow {
         return Theme.controlCentre ? openPanel === "control" && controlTab === name : openPanel === name;
     }
 
+    // Every panel by name: what it shows, and the bar item it hangs from (the right-hand icons'
+    // panels, listed in RightPanels, from their icons)
+    readonly property var panels: ({
+            "system": { anchor: arch, component: systemPanel },
+            "media": { anchor: nowPlaying, component: mediaPanel },
+            "calendar": { anchor: clock, component: calendarPanel },
+            "launcher": { anchor: clock, component: launcherPanel },
+            "screenshot": { anchor: clock, component: screenshotPanel },
+            "wallpaper": { anchor: clock, component: wallpaperPanel },
+            "control": { anchor: rightGroup, component: controlPanel },
+            "apps": { component: appsPanel },
+            "drives": { component: drivesPanel },
+            "audio": { component: audioPanel },
+            "connectivity": { component: connectivityPanel },
+            "display": { component: displayPanel },
+            "notifications": { component: notificationsPanel }
+        })
+
+    function rightIcon(name: string): Item {
+        return rightIcons.itemAt(RightPanels.names.indexOf(name));
+    }
+
     // For opening a panel without clicking (IPC)
     function togglePanelByName(name: string): void {
-        const anchors = {
-            "apps": apps,
-            "calendar": clock,
-            "system": arch,
-            "media": nowPlaying,
-            "audio": speaker,
-            "connectivity": connectivity,
-            "display": backlight,
-            "drives": drives,
-            "notifications": bell,
-            "launcher": clock,
-            "screenshot": clock,
-            "wallpaper": clock
-        };
         if (name === "system")
             toggleTab("system", systemTab, arch, true);
         else if (name === "power")
             toggleTab("system", "power", arch, false);
-        else if (anchors[name]?.parent === rightGroup)
-            openRight(name, anchors[name]);
-        else if (anchors[name])
-            togglePanel(name, anchors[name]);
+        else if (RightPanels.names.includes(name))
+            openRight(name, rightIcon(name));
+        else if (panels[name])
+            togglePanel(name, panels[name].anchor);
     }
 
     screen: modelData
@@ -193,48 +201,47 @@ PanelWindow {
             onLeftClicked: root.togglePanel("calendar", clock)
         }
 
-        // Apps, drives, sound, connectivity, display, notifications
+        // Apps, drives, sound, connectivity, display, notifications (RightPanels)
         Row {
             id: rightGroup
             anchors.right: parent.right
             height: parent.height
             rightPadding: 10
 
-            Apps {
-                id: apps
-                slotWidth: 30
-                active: root.isOpen("apps")
-                onLeftClicked: root.openRight("apps", apps)
-            }
-            Drives {
-                id: drives
-                slotWidth: 30
-                active: root.isOpen("drives")
-                onLeftClicked: root.openRight("drives", drives)
-            }
-            Audio {
-                id: speaker
-                slotWidth: 30
-                active: root.isOpen("audio")
-                onLeftClicked: root.openRight("audio", speaker)
-            }
-            Connectivity {
-                id: connectivity
-                slotWidth: 30
-                active: root.isOpen("connectivity")
-                onLeftClicked: root.openRight("connectivity", connectivity)
-            }
-            Backlight {
-                id: backlight
-                slotWidth: 30
-                active: root.isOpen("display")
-                onLeftClicked: root.openRight("display", backlight)
-            }
-            Notifications {
-                id: bell
-                slotWidth: 30
-                active: root.isOpen("notifications")
-                onLeftClicked: root.openRight("notifications", bell)
+            Repeater {
+                id: rightIcons
+                model: RightPanels.names
+
+                Loader {
+                    id: iconLoader
+
+                    required property string modelData
+                    readonly property var panel: RightPanels.all.find(p => p.name === modelData)
+
+                    visible: panel.shown
+                    height: parent.height
+                    source: `modules/${panel.module}.qml`
+
+                    Binding {
+                        target: iconLoader.item
+                        property: "slotWidth"
+                        value: 30
+                    }
+
+                    Binding {
+                        target: iconLoader.item
+                        property: "active"
+                        value: root.isOpen(iconLoader.modelData)
+                    }
+
+                    Connections {
+                        target: iconLoader.item
+
+                        function onLeftClicked(): void {
+                            root.openRight(iconLoader.modelData, iconLoader);
+                        }
+                    }
+                }
             }
         }
     }
@@ -246,21 +253,12 @@ PanelWindow {
         // The launcher's menus are only here while they're attached; the rest follow the
         // panels' setting
         attached: ["launcher", "screenshot", "wallpaper"].includes(current || shown) ? Theme.launcherAttached : Theme.panelsAttached
-        panels: ({
-                "calendar": calendarPanel,
-                "system": systemPanel,
-                "audio": audioPanel,
-                "connectivity": connectivityPanel,
-                "display": displayPanel,
-                "apps": appsPanel,
-                "drives": drivesPanel,
-                "notifications": notificationsPanel,
-                "control": controlPanel,
-                "media": mediaPanel,
-                "launcher": launcherPanel,
-                "screenshot": screenshotPanel,
-                "wallpaper": wallpaperPanel
-            })
+        panels: {
+            const components = {};
+            for (const [name, panel] of Object.entries(root.panels))
+                components[name] = panel.component;
+            return components;
+        }
         onCloseRequested: root.closePanel()
     }
 

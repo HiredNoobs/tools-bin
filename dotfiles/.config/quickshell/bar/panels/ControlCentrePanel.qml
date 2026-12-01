@@ -1,8 +1,6 @@
 import QtQuick
-import Quickshell.Services.SystemTray
 import qs
 import qs.components
-import qs.services
 
 // One panel with a tab per right-hand bar icon (Theme.controlCentre), under the quick toggles.
 // Each tab shows that icon's own panel. Fixed width so the tab row stays put; the height fits
@@ -15,15 +13,8 @@ Column {
     signal closeRequested
     signal tabRequested(string name)
 
-    // Same order as the icons on the bar; Apps and Drives only while there's something in them
-    readonly property var tabs: [
-        ...(SystemTray.items.values.length > 0 ? [{ name: "apps", icon: Theme.appsIcon, label: "Apps" }] : []),
-        ...(Drives.drives.length > 0 ? [{ name: "drives", icon: Theme.drivesIcon, label: "Drives" }] : []),
-        { name: "audio", icon: "\u{F028}", label: "Sound" },
-        { name: "connectivity", icon: Theme.wifiIcon(1), label: "Network" },
-        { name: "display", icon: Theme.displayIcon, label: "Display" },
-        { name: "notifications", icon: Notifications.icon, label: "Notifications", dot: Notifications.unread > 0 }
-    ]
+    // The icons there are on the bar, in the same order
+    readonly property var tabs: RightPanels.shown
 
     // The open tab went away (e.g. last drive ejected), or was asked for with nothing in it
     // (IPC): fall back to Notifications
