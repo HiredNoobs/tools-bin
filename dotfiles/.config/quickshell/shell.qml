@@ -132,12 +132,17 @@ ShellRoot {
         id: lockScreen
     }
 
-    // `qs ipc call lock lock`, or `preview` to see it in a window without locking
+    // `qs ipc call lock lock`, `secure` for whether it holds the lock, or `preview` to see it
+    // in a window without locking
     IpcHandler {
         target: "lock"
 
         function lock(): void {
             lockScreen.lock();
+        }
+
+        function secure(): bool {
+            return lockScreen.secure;
         }
 
         function preview(): void {

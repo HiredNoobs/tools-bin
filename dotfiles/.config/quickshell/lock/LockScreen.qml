@@ -18,6 +18,8 @@ Scope {
     id: root
 
     property bool locked: false
+    // Holding the lock: every screen is covered (`qs ipc call lock secure`)
+    readonly property bool secure: sessionLock.secure
     property bool previewing: false
 
     property string password: ""

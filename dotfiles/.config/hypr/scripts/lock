@@ -1,8 +1,14 @@
 #!/bin/sh
 # Locks the session: Quickshell's lockscreen, or hyprlock (made to look the same) if the shell
-# isn't running or doesn't answer. Returns straight away, so it can go before a suspend.
+# isn't running, doesn't answer, or hasn't got the lock within 2 seconds. Returns once locked
+# (or hyprlock has started), so it can go before a suspend.
 # Super+L, hypridle's lock_cmd and the shell's own lock and sleep actions all use it.
 
 pidof hyprlock >/dev/null && exit 0
-timeout 3 qs ipc call lock lock >/dev/null 2>&1 && exit 0
+if timeout 3 qs ipc call lock lock >/dev/null 2>&1; then
+    for try in $(seq 20); do
+        [ "$(timeout 1 qs ipc call lock secure 2>/dev/null)" = true ] && exit 0
+        sleep 0.1
+    done
+fi
 hyprlock >/dev/null 2>&1 &
