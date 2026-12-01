@@ -114,7 +114,7 @@ Singleton {
 
     function save(): void {
         if (custom.length === 0) {
-            Exec.run(`rm -f ${Exec.quote(savedPath)}`);
+            savedFile.remove();
             return;
         }
         const settings = {};
@@ -132,7 +132,7 @@ Singleton {
             `hl.config(${Exec.luaValue(nest(settings), "")})`,
             ""
         ];
-        savedFile.setText(lines.join("\n"));
+        savedFile.write(lines.join("\n"));
     }
 
     function refresh(): void {
@@ -172,10 +172,9 @@ Singleton {
         }
     }
 
-    FileView {
+    DeletableFile {
         id: savedFile
         path: root.savedPath
-        blockWrites: true
         printErrors: false
         onLoaded: {
             const header = text().match(/^-- options: (.*)$/m);

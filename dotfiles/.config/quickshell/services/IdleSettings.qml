@@ -66,12 +66,15 @@ Singleton {
             hypridle.enqueue({
                 command: ["sh", "-c", restart, "sh", `hl.dsp.exec_cmd(${Exec.lua("hypridle -c " + Exec.quote(localPath))})`, ""],
                 started: () => {
-                    localFile.setText(text);
+                    localFile.write(text);
                     root.localGeneralBlock = root.generalBlock;
                 }
             });
         } else {
-            hypridle.enqueue({ command: ["sh", "-c", restart, "sh", `hl.dsp.exec_cmd("hypridle")`, localPath] });
+            hypridle.enqueue({
+                command: ["sh", "-c", restart, "sh", `hl.dsp.exec_cmd("hypridle")`, localPath],
+                done: () => localFile.deleted()
+            });
         }
     }
 
@@ -152,10 +155,9 @@ Singleton {
         }
     }
 
-    FileView {
+    DeletableFile {
         id: localFile
         path: root.localPath
-        blockWrites: true
         printErrors: false
         onLoaded: {
             // Only the first read: later ones are this writing it

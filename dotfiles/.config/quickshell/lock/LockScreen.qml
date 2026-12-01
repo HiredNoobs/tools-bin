@@ -4,6 +4,7 @@ import Quickshell.Io
 import Quickshell.Services.Pam
 import Quickshell.Wayland
 import qs
+import qs.services
 
 // The lockscreen: a session lock with one surface per screen (see LockContent), and the
 // password checked through PAM (the `login` stack, which hyprlock's own PAM service includes).
@@ -48,7 +49,7 @@ Scope {
         if (locked && !sessionLock.secure)
             locked = false;
         locked = true;
-        flag.setText("locked\n");
+        flag.write("locked\n");
     }
 
     function preview(): void {
@@ -79,7 +80,7 @@ Scope {
         lockedUntil = 0;
         if (locked) {
             locked = false;
-            Quickshell.execDetached(["rm", "-f", flag.path]);
+            flag.remove();
         }
         previewing = false;
     }
@@ -198,7 +199,7 @@ Scope {
     }
 
     // Locked when the shell last stopped: lock again straight away
-    FileView {
+    DeletableFile {
         id: flag
         path: Quickshell.statePath("locked")
         printErrors: false
