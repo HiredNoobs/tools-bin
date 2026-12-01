@@ -111,7 +111,7 @@ Singleton {
         run(["sh", "-c", steps.join(" && ")], drive.path);
     }
 
-    // Opens the partition in yazi, mounting it first if needed
+    // Opens the partition in the file manager, mounting it first if needed
     function open(partition: var, drive: var): void {
         if (partition.mountpoint) {
             showFiles(partition.mountpoint);
@@ -121,9 +121,9 @@ Singleton {
         mount(partition, drive);
     }
 
-    // A mounted partition's files in yazi, in a floating window
+    // A mounted partition's files, in a floating window
     function showFiles(mountpoint: string): void {
-        Exec.floating(`kitty yazi ${Exec.quote(mountpoint)}`, true);
+        Exec.openFolder(mountpoint);
     }
 
     // The reason in udisksctl's error output: its last line, from after the last ": " if it

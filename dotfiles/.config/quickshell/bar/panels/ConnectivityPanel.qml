@@ -179,7 +179,7 @@ Column {
 
         PanelButton {
             label: "nmtui"
-            onClicked: root.run(() => Exec.floating("kitty nmtui", true))
+            onClicked: root.run(() => Exec.inTerminal("nmtui"))
         }
 
         PanelButton {

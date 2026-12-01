@@ -171,7 +171,7 @@ Item {
             if (shift)
                 Exec.viaHyprland(input, "");
             else
-                Exec.floating(`kitty --hold sh -c ${Exec.quote(input)}`, true);
+                Exec.inTerminal(`--hold sh -c ${Exec.quote(input)}`);
         } else {
             launch(results[selected]);
         }
@@ -188,7 +188,7 @@ Item {
     function launchCommand(app, args: var): void {
         let command = args.map(arg => Exec.quote(arg)).join(" ");
         if (app.runInTerminal)
-            command = `kitty ${command}`;
+            command = `${Exec.terminal} ${command}`;
         if (app.workingDirectory !== "")
             command = `cd ${Exec.quote(app.workingDirectory)} && ${command}`;
         Exec.viaHyprland(command, "");

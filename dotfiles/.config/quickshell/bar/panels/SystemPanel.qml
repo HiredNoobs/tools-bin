@@ -9,7 +9,7 @@ import qs.services
 // Opened from the Arch button (on the last tab used) or Super+Esc (Power tab), with tabs like
 // the control centre:
 // - System: battery, CPU, memory, temperature and disk usage (CPU and memory open htop sorted
-//   by them, temperature opens btop, a disk opens yazi there), and pending updates.
+//   by them, temperature opens btop, a disk opens the file manager there), and pending updates.
 // - Power: who and how long up, keep awake (unless the control centre has it), power profile,
 //   and the power actions. Keyboard:
 //   Left/Right or Tab/Shift+Tab select an action (the first press selects Lock or Shutdown),
@@ -116,7 +116,7 @@ Column {
                 icon: "\u{F0EE0}"
                 label: "CPU"
                 clickable: true
-                onClicked: root.run(() => Exec.floating("kitty htop --sort-key PERCENT_CPU", true))
+                onClicked: root.run(() => Exec.inTerminal("htop --sort-key PERCENT_CPU"))
                 value: `${SysStats.cpuUsage}%`
                 fraction: SysStats.cpuUsage / 100
             }
@@ -126,7 +126,7 @@ Column {
                 icon: "\u{EFC5}"
                 label: "Memory"
                 clickable: true
-                onClicked: root.run(() => Exec.floating("kitty htop --sort-key PERCENT_MEM", true))
+                onClicked: root.run(() => Exec.inTerminal("htop --sort-key PERCENT_MEM"))
                 value: `${SysStats.memUsedGiB.toFixed(1)}G / ${SysStats.memTotalGiB.toFixed(1)}G`
                 fraction: SysStats.memTotalGiB > 0 ? SysStats.memUsedGiB / SysStats.memTotalGiB : 0
             }
@@ -136,7 +136,7 @@ Column {
                 icon: "\u{F2C9}"
                 label: "Temperature"
                 clickable: true
-                onClicked: root.run(() => Exec.floating("kitty btop", true))
+                onClicked: root.run(() => Exec.inTerminal("btop"))
                 value: `${SysStats.temperature}°C`
                 fraction: SysStats.temperature / 100
             }
@@ -154,7 +154,7 @@ Column {
                     fraction: modelData.size > 0 ? modelData.used / modelData.size : 0
                     barColour: fraction > 0.9 ? Theme.critical : Theme.accent
                     clickable: true
-                    onClicked: root.run(() => Exec.floating(`kitty yazi ${Exec.quote(modelData.mount)}`, true))
+                    onClicked: root.run(() => Exec.openFolder(modelData.mount))
                 }
             }
 
@@ -209,7 +209,7 @@ Column {
                     PanelButton {
                         visible: Updates.packages.length > 0
                         label: "Update"
-                        onClicked: root.run(() => Exec.floating("kitty --hold sh -c 'sudo pacman -Syu; qs ipc call updates check'", true))
+                        onClicked: root.run(() => Exec.inTerminal("--hold sh -c 'sudo pacman -Syu; qs ipc call updates check'"))
                     }
                 }
             }

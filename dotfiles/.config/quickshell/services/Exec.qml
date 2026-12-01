@@ -21,6 +21,9 @@ Singleton {
     readonly property string rebootCommand: "hyprshutdown -t 'Rebooting...' --post-cmd 'systemctl reboot'"
     readonly property string powerOffCommand: "hyprshutdown -t 'Shutting down...' --post-cmd 'systemctl poweroff'"
 
+    // The terminal, as Hyprland's environment sets it (hypr/hyprland/env.lua)
+    readonly property string terminal: Quickshell.env("TERMINAL") || "kitty"
+
     function lock(): void {
         run(lockCommand);
     }
@@ -49,6 +52,16 @@ Singleton {
     function floating(command: string, halfSize: bool): void {
         const size = halfSize ? `, size = { "monitor_w*0.5", "monitor_h*0.5" }` : "";
         viaHyprland(command, `{ float = true, center = true${size} }`);
+    }
+
+    // A terminal app (a shell command) in a floating terminal at half the monitor size
+    function inTerminal(command: string): void {
+        floating(`${terminal} ${command}`, true);
+    }
+
+    // A folder in the default file manager (Settings › Default apps, as Super+E), or in yazi
+    function openFolder(path: string): void {
+        floating(`~/.config/hypr/scripts/open-default inode/directory ${quote(terminal + " yazi")} ${quote(path)}`, true);
     }
 
     // Quote an argument for sh
