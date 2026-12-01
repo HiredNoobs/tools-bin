@@ -6,3 +6,6 @@ bin/flux
 
 # Installed by setup (bash, fish)
 bin/starship
+
+# Python bytecode (from running the shell's scripts in place)
+__pycache__/

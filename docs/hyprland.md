@@ -25,6 +25,7 @@ The initial configuration was based on:
 - ``Super`` + ``Print`` / ``Alt`` + ``Print`` = Screenshot of an area / the whole screen, straight away
 - ``Super`` + ``Q`` = Close window
 - ``Super`` + ``1``-``0`` = Workspace on the main monitor (``Ctrl`` for the second, ``Alt`` to move the window there)
+- ``Super`` + ``G`` = Games workspace, on the main monitor (Steam games open there; its tiled windows are fullscreen)
 - ``Super`` + ``T`` / ``W`` / ``E`` = Terminal / browser / files
 
 The main monitor is the one picked in Settings › Displays (Main display), otherwise a laptop's own screen; the others are second, third and so on, a laptop's own screen first, then from left to right.
