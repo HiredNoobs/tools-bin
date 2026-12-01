@@ -124,8 +124,9 @@ Rectangle {
                 visible: text !== ""
                 width: parent.width
                 // Its markup (bold, links…) without pictures, which could be fetched from
-                // anywhere
-                text: (root.notification?.body ?? "").replace(/<img\b[^>]*>/gi, "")
+                // anywhere: each image tag's `<` is escaped, so it shows as text (deleting the
+                // tags instead could join the pieces around one into a new one)
+                text: (root.notification?.body ?? "").replace(/<(?=\s*img\b)/gi, "&lt;")
                 textFormat: Text.StyledText
                 wrapMode: Text.Wrap
                 maximumLineCount: root.maxBodyLines > 0 ? root.maxBodyLines : 1000
