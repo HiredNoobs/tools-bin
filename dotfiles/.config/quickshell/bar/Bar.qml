@@ -123,10 +123,9 @@ PanelWindow {
     // Keyboard only while a panel is open (Esc to close, text fields)
     WlrLayershell.keyboardFocus: openPanel !== "" ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-    // Under a fullscreen window covering the bar: Hyprland doesn't always hide the Top layer itself,
-    // e.g. when a fullscreen window closes and the one behind it comes back. Above it while a panel
-    // is open (only a key or IPC can open one then), so the panel isn't hidden beneath it.
-    WlrLayershell.layer: !covered ? WlrLayer.Top : openPanel !== "" ? WlrLayer.Overlay : WlrLayer.Bottom
+    // Above a fullscreen window covering the bar while a panel is open (only a key or IPC can open
+    // one then), so the panel isn't hidden beneath it
+    WlrLayershell.layer: covered && openPanel !== "" ? WlrLayer.Overlay : WlrLayer.Top
 
     mask: Region {
         item: barBackground
