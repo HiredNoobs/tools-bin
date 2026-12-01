@@ -31,12 +31,12 @@ Singleton {
     }
 
     function refresh(): void {
-        query.running = true;
+        query.read();
     }
 
     Component.onCompleted: refresh()
 
-    Process {
+    ReadProcess {
         id: query
         command: ["hyprctl", "workspacerules", "-j"]
         stdout: StdioCollector {

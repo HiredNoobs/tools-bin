@@ -24,6 +24,9 @@ Singleton {
     property var savedSpecs: ({})
     // The main screen in the saved layout, "" when it names none
     property string savedMain: ""
+    // The screen picked as main: the saved one, or one picked since the config last loaded; ""
+    // when none is
+    property string chosenMain: ""
 
     function parseSaved(text: string): var {
         const specs = {};
@@ -170,6 +173,8 @@ Singleton {
     function setMain(name: string): void {
         HyprLua.run(`require("hyprland.workspaces").set_main(${Exec.lua(name)})`, (ok, output) => {
             root.lastError = ok ? "" : output;
+            if (ok)
+                root.chosenMain = name;
             WorkspaceRanges.refresh();
         });
     }
@@ -233,8 +238,8 @@ Singleton {
 
     // A laptop screen that's off is never saved off, as the next start may have no other
     // screen: while its closed lid has it off (Lid) it's saved as it was before, otherwise it's
-    // left to the default rule. The main screen is saved too, so it stays main however the
-    // screens are arranged later.
+    // left to the default rule. A main screen that was picked is saved too, so it stays main
+    // however the screens are arranged later; without one, main stays the default.
     function save(): void {
         // Not a change that's waiting to be kept or undone
         if (confirming)
@@ -252,7 +257,7 @@ Singleton {
             "-- Delete this file (or use \"Use defaults\" in Quickshell) to go back to the default layout.",
             "",
             ...monitors.map(saved),
-            ...(WorkspaceRanges.main ? ["", `require("hyprland.workspaces").main_screen = ${Exec.lua(WorkspaceRanges.main)}`] : []),
+            ...(chosenMain ? ["", `require("hyprland.workspaces").main_screen = ${Exec.lua(chosenMain)}`] : []),
             ""
         ];
         savedFile.setText(lines.join("\n"));
@@ -325,6 +330,10 @@ Singleton {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
+            // A config reload (Hyprland does one whenever monitors.lua is written) starts again
+            // from the saved layout, main screen included
+            if (event.name === "configreloaded")
+                savedFile.reload();
             if (["monitoradded", "monitoraddedv2", "monitorremoved", "monitorremovedv2", "configreloaded"].includes(event.name))
                 refreshTimer.restart();
         }
@@ -364,11 +373,13 @@ Singleton {
             root.hasSaved = true;
             root.savedSpecs = root.parseSaved(text());
             root.savedMain = text().match(/^require\("hyprland\.workspaces"\)\.main_screen = "([^"]*)"$/m)?.[1] ?? "";
+            root.chosenMain = root.savedMain;
         }
         onLoadFailed: {
             root.hasSaved = false;
             root.savedSpecs = {};
             root.savedMain = "";
+            root.chosenMain = "";
         }
     }
 }
