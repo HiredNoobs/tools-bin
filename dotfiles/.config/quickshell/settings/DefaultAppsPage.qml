@@ -4,9 +4,8 @@ import qs
 import qs.components
 import qs.services
 
-// Settings › Default apps, in place of selectdefaultapplication: the app that opens links,
-// folders, text, pictures, video, music, PDFs and email links, and single file types set apart
-// from those (see DefaultApps).
+// Settings › Default apps: the app that opens links, folders, text, pictures, video, music, PDFs
+// and email links, and single file types set apart from those (see DefaultApps).
 Column {
     id: root
 

@@ -27,7 +27,7 @@ The initial configuration was based on:
 - ``Super`` + ``1``-``0`` = Workspace on the main monitor (``Ctrl`` for the second, ``Alt`` to move the window there)
 - ``Super`` + ``T`` / ``W`` / ``E`` = Terminal / browser / files
 
-The main monitor is the one picked in Settings › Displays (Main display), otherwise a laptop's own screen; the others are second, third and so on from left to right.
+The main monitor is the one picked in Settings › Displays (Main display), otherwise a laptop's own screen; the others are second, third and so on, a laptop's own screen first, then from left to right.
 
 ## Machine-local files
 

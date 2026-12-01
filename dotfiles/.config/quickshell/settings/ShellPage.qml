@@ -45,7 +45,7 @@ Column {
         AttachRow {
             setting: "attachLauncher"
             label: "Launcher and menus"
-            description: "The launcher (Super+Space), screenshot menu (Print) and wallpaper picker, under the clock. Off, they open in the middle of the screen."
+            description: "The launcher (Super+Space), screenshot menu (Print), clipboard history (Super+V) and wallpaper picker, under the clock. Off, they open in the middle of the screen."
         }
 
         AttachRow {

@@ -247,9 +247,9 @@ Singleton {
             return `-- ${m.name} is off, but left to the default rule (it may be the only screen next time)`;
         };
         const lines = [
-            "-- Monitor layout saved from the Quickshell display panel.",
+            "-- Monitor layout saved from Quickshell (the display panel or Settings › Displays).",
             "-- Loaded by hyprland.lua after the repo's config; kept by the setup script's rsync.",
-            "-- Delete this file (or use \"Use defaults\" in the panel) to go back to the default layout.",
+            "-- Delete this file (or use \"Use defaults\" in Quickshell) to go back to the default layout.",
             "",
             ...monitors.map(saved),
             ...(WorkspaceRanges.main ? ["", `require("hyprland.workspaces").main_screen = ${Exec.lua(WorkspaceRanges.main)}`] : []),

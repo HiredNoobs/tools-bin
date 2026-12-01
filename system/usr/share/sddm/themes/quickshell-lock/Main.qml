@@ -5,9 +5,10 @@ import QtQuick
 // What the shell gets from its services comes from files here, as the greeter runs as the sddm
 // user before anyone logs in (reading them needs QML_XHR_ALLOW_FILE_READ, set in sddm.conf.d):
 // - battery from /sys, Wi-Fi signal from /proc/net/wireless, and its name from `runDir`
-//   (written there by a NetworkManager dispatcher script, as only root can read it)
-// - wallpaper, colours (colors.json, a copy of the shell's colours.json) and avatars (faces/<user>) from `sharedDir`, which
-//   the user owns and setup fills
+//   (written there by a NetworkManager dispatcher script, as the greeter can't ask NetworkManager)
+// - wallpaper, colours (colors.json, a copy of the shell's colours.json) and avatars
+//   (faces/<user>) from `sharedDir`, which the user owns, filled by setup and kept current by the
+//   shell (LockShare)
 // Clicking the name switches user, and the session button opens a list of sessions, when there's
 // more than one of either. Nothing is playing and no notifications are waiting at login, so those
 // stay hidden.

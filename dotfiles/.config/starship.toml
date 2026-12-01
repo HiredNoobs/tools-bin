@@ -9,7 +9,7 @@
 add_newline = true
 
 # The group ( ... ) is left out when none of its modules has anything to show, so with nothing
-# to add it's one line: the venv, the directory and $.
+# to add it's one line: the venv, the directory, the git branch and $.
 format = """
 (╭─$kubernetes$git_status$git_state$cmd_duration$status$jobs
 ╰─ )$python$directory$git_branch${custom.prompt}"""

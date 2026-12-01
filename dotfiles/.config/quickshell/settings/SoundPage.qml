@@ -4,11 +4,11 @@ import qs
 import qs.components
 import qs.services
 
-// Settings › Sound, in place of pavucontrol: every output and input with its volume (up to
-// 150% if boosting is allowed), port and a level meter for inputs; apps recording, each
-// movable to another input; and the sound cards' profiles. Apps playing are in the audio
-// panel. PipeWire covers the volumes; ports, profiles and moving streams go through pactl
-// (AudioCards), re-read every few seconds while open so plugging in headphones shows up.
+// Settings › Sound: every output and input with its volume (up to 150% if boosting is allowed),
+// port and a level meter for inputs; apps recording, each movable to another input; and the sound
+// cards' profiles. Apps playing are in the audio panel. PipeWire covers the volumes; ports,
+// profiles and moving streams go through pactl (AudioCards), re-read every few seconds while open
+// so plugging in headphones shows up.
 Column {
     id: root
 
@@ -320,10 +320,8 @@ Column {
         property PwNode stream
 
         readonly property string app: AudioNodes.appName(stream)
-        // What it's playing, if known (Firefox renames its streams "AudioStream"; see StreamTitles)
-        readonly property string title: stream ? StreamTitles.title(stream) : ""
-        // The input it's linked to (from all links: a PwNodeLinkTracker on the stream reported
-        // none)
+        // The input it's linked to, searched for across all link groups, as a PwNodeLinkTracker
+        // reports none for a stream
         readonly property PwNode device: {
             for (const group of Pipewire.linkGroups.values) {
                 const other = group.source === stream ? group.target : group.target === stream ? group.source : null;
@@ -335,7 +333,6 @@ Column {
 
         BlockHeader {
             title: streamBlock.app
-            detail: streamBlock.title !== streamBlock.app ? streamBlock.title : ""
 
             PickerButton {
                 label: streamBlock.device ? AudioNodes.nodeName(streamBlock.device) : "Not connected"

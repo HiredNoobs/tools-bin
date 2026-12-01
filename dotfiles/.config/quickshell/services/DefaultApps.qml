@@ -4,17 +4,17 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Default apps for Settings › Default apps, in place of selectdefaultapplication. Which apps
-// can open what comes from the MIME caches pacman and flatpak keep up to date, in every data
-// folder (XDG_DATA_DIRS, flatpak's exports), plus the .desktop files of folders without a cache
-// (~/.local's); the current defaults from `xdg-mime query default`, which reads
-// mimeapps.list the way xdg-open does. Choices go in ~/.config/mimeapps.list. Each category owns
-// its file types: picking an app sets all of a category's listed types, or, for images, video
-// and audio, every one of those types the app can open. It removes the category's other entries,
-// so no type is left on the previous app. A category's lines from before its first change are
-// kept (in Quickshell's state folder) for the settings window's ↺, which puts them back as they
-// were. A desktop's own list (e.g. hyprland-mimeapps.list) is read before mimeapps.list, so
-// while there is one, `overridingList` names it for the page to warn about.
+// Default apps for Settings › Default apps. Which apps can open what comes from the MIME caches
+// pacman and flatpak keep up to date, in every data folder (XDG_DATA_DIRS, flatpak's exports), plus
+// the .desktop files of folders without a cache (~/.local's); the current defaults from
+// `xdg-mime query default`, which reads mimeapps.list the way xdg-open does. Choices go in
+// ~/.config/mimeapps.list. Each category owns its file types: picking an app sets all of a
+// category's listed types, or, for images, video and audio, every one of those types the app can
+// open. It removes the category's other entries, so no type is left on the previous app. A
+// category's lines from before its first change are kept (in Quickshell's state folder) for the
+// settings window's ↺, which puts them back as they were. A desktop's own list (e.g.
+// hyprland-mimeapps.list) is read before mimeapps.list, so while there is one, `overridingList`
+// names it for the page to warn about.
 // Single file types can be set apart from their category (overrides, kept in the state folder
 // too): the category then leaves them alone, until the override is removed and the type goes
 // back to the category's app. Their names and extensions come from the shared MIME database.
@@ -26,7 +26,7 @@ Singleton {
     readonly property var categories: [
         { key: "browser", title: "Web browser", description: "Links and web pages.", primary: "x-scheme-handler/https", types: ["x-scheme-handler/http", "x-scheme-handler/https", "text/html", "application/xhtml+xml"] },
         { key: "mail", title: "Email", description: "Email links (mailto:).", primary: "x-scheme-handler/mailto", types: ["x-scheme-handler/mailto"] },
-        { key: "files", title: "Files", description: "Folders, e.g. a drive's Open.", primary: "inode/directory", types: ["inode/directory"] },
+        { key: "files", title: "Files", description: "Folders.", primary: "inode/directory", types: ["inode/directory"] },
         { key: "text", title: "Text editor", description: "Plain text, Markdown, scripts and config files.", primary: "text/plain", types: ["text/plain", "text/markdown", "text/x-markdown", "text/csv", "text/x-log", "application/json", "application/xml", "application/toml", "application/x-yaml", "application/x-shellscript", "text/x-python", "text/x-csrc", "text/x-chdr", "text/x-c++src", "text/x-c++hdr"] },
         { key: "images", title: "Images", description: "Photos, screenshots and other pictures.", primary: "image/png", prefix: "image/" },
         { key: "video", title: "Video", primary: "video/mp4", prefix: "video/" },
@@ -139,7 +139,8 @@ Singleton {
     // --- The ↺ buttons
 
     // Category key -> { id: its default, lines: its own [Default Applications] lines } from
-    // before the first change, for those changed here (older saves hold just the id)
+    // before the first change, for those changed here (an entry can also be just the id, which
+    // reverts the default alone)
     property var originals: ({})
 
     function changed(key: string): bool {

@@ -248,7 +248,8 @@ ShellRoot {
     // Volume, mic and brightness keys, when the pop-up isn't attached to the bar (OsdState)
     Osd {}
 
-    // `qs ipc call osd volume up|down|mute`, `mic`, `brightness up|down` (keybinds.lua)
+    // `qs ipc call osd volume up|down|mute`, `mic` and `brightness up|down`; keybinds.lua calls
+    // volume and mic, and brightnessHold/brightnessRelease below for the brightness keys
     IpcHandler {
         target: "osd"
 

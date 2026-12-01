@@ -3,11 +3,11 @@ import qs
 import qs.components
 import qs.services
 
-// Settings › Displays: the screens' layout (drag them into place; they snap edge to edge),
-// each screen's resolution, refresh rate, scale, rotation, adaptive sync and mirroring, saving
-// the layout for login, the laptop's brightness and nightlight with an optional schedule.
-// Changes that could blank a screen ask to be kept (bar/DisplayConfirm, on every screen) and
-// undo themselves after 15 seconds (Monitors.guard).
+// Settings › Displays: the screens' layout (drag them into place; they snap edge to edge), each
+// screen's resolution, refresh rate, scale, rotation, adaptive sync and mirroring, saving the
+// layout for login, brightness (the laptop's backlight and DDC monitors) and nightlight with an
+// optional schedule. Changes that could blank a screen ask to be kept (bar/DisplayConfirm, on every
+// screen) and undo themselves after 15 seconds (Monitors.guard).
 Column {
     id: root
 

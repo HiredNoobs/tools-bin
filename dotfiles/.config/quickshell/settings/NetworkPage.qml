@@ -6,11 +6,10 @@ import qs
 import qs.components
 import qs.services
 
-// Settings › Network, in place of nm-connection-editor: Wi-Fi on/off and the current
-// connection's details, networks in range to connect to, saved networks (in range or not)
-// with auto-connect, IP and DNS settings, hidden networks, wired connections, and WireGuard
-// VPNs (imported from a .conf file). Saved connections and their settings go through nmcli
-// (NetworkConnections), re-read every few seconds while open.
+// Settings › Network: Wi-Fi on/off and the current connection's details, networks in range to
+// connect to, saved networks (in range or not) with auto-connect, IP and DNS settings, hidden
+// networks, wired connections, and WireGuard VPNs (imported from a .conf file). Saved connections
+// and their settings go through nmcli (NetworkConnections), re-read every few seconds while open.
 Column {
     id: root
 

@@ -7,11 +7,11 @@
 -- and the bar shows each monitor's own 1-10.
 --
 -- Monitors get roles (main, second, ...). Main is the screen chosen in Settings › Displays while
--- it's connected, otherwise a laptop's own screen; the others take the free roles left to right
--- (top to bottom where they line up). Apps can be placed on a role's workspace with place();
--- when that role's screen isn't connected (e.g. the laptop away from home) they go to the same
--- number on the main monitor instead. Everything is re-applied when screens are plugged in or
--- out.
+-- it's connected, otherwise a laptop's own screen; the others take the free roles, a laptop's own
+-- screen first, then left to right (top to bottom where they line up). Apps can be placed on a
+-- role's workspace with place(); when that role's screen isn't connected (e.g. the laptop away from
+-- home) they go to the same number on the main monitor instead. Everything is re-applied when
+-- screens are plugged in or out.
 
 local M = {}
 
@@ -101,8 +101,8 @@ function M.place(match, role, workspace)
     table.insert(placements, { match = match, role = role, workspace = workspace })
 end
 
--- move_back: also move workspaces to their own monitor; only when a screen is plugged in, so a
--- config reload never shuffles windows around
+-- move_back: also move workspaces to their own monitor; only when a screen is plugged in or the
+-- main screen changes, so a config reload never shuffles windows around
 local function apply(move_back)
     for _, rule in ipairs(active_rules) do
         rule:set_enabled(false)

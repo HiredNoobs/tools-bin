@@ -4,11 +4,11 @@ import QtQuick
 import Quickshell
 import Quickshell.Services.Pipewire
 
-// The on-screen display for the volume, mic mute and brightness keys (keybinds.lua calls
-// `qs ipc call osd …`, see shell.qml). The change is made here, so volume keeps to Settings ›
-// Sound's 100% limit, then shown until 1.5 s after the last press: hanging under the bar
-// (bar/OsdBar.qml) or floating near the bottom of the screen (osd/Osd.qml), per
-// Theme.osdAttached. Panel sliders don't show it.
+// The on-screen display for the volume, mic mute and brightness keys (keybinds.lua calls `qs ipc
+// call osd …`, see shell.qml). The change is made here, so volume keeps to Settings › Sound's limit
+// (100%, or 150% with boosting), then shown until 1.5 s after the last press: hanging under the bar
+// (bar/OsdBar.qml) or floating near the bottom of the screen (osd/Osd.qml), per Theme.osdAttached.
+// Panel sliders don't show it.
 Singleton {
     id: root
 

@@ -60,7 +60,7 @@ Rectangle {
         }
     }
 
-    // Critical: accent edge, like dunst's red frame
+    // Critical: an accent edge down the left
     Rectangle {
         visible: root.critical
         width: 3

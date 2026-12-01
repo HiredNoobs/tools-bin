@@ -108,7 +108,8 @@ def lookup(theme, names, seen=None):
 # -----------------------------------------------------
 
 def read_xcursor(path):
-    """The image nearest WANTED_SIZE in an X cursor file, as (width, height, ARGB ints)."""
+    """The smallest image of at least WANTED_SIZE (else the largest) in an X cursor file, as
+    (width, height, ARGB ints)."""
     with open(path, "rb") as f:
         data = f.read()
     if data[:4] != b"Xcur":

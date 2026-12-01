@@ -271,7 +271,7 @@ Item {
 
             TextInput {
                 id: input
-                // Centred in the box, clear of the arrow on either side
+                // Centred in the box, with equal margins so the text stays clear of the arrow
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.leftMargin: 44

@@ -5,8 +5,8 @@ import qs.components
 import qs.services
 
 // The settings app (Super+I): an ordinary window Hyprland manages, with a sidebar of sections
-// and a search box that filters them. Opened at a section with `qs ipc call settings open
-// <name>`, e.g. from a panel's link. Made when opened and destroyed when closed (see shell.qml).
+// and a search box that filters them. Opened at a section by a panel's link (Settings.open) or
+// `qs ipc call settings open <name>`. Made when opened and destroyed when closed (see shell.qml).
 FloatingWindow {
     id: root
 

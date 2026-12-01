@@ -10,7 +10,8 @@ import qs.services
 // the control centre:
 // - System: battery, CPU, memory, temperature and disk usage (CPU and memory open htop sorted
 //   by them, temperature opens btop, a disk opens yazi there), and pending updates.
-// - Power: who and how long up, keep awake, power profile, and the power actions. Keyboard:
+// - Power: who and how long up, keep awake (unless the control centre has it), power profile,
+//   and the power actions. Keyboard:
 //   Left/Right or Tab/Shift+Tab select an action (the first press selects Lock or Shutdown),
 //   Enter runs it (twice for the ones that confirm).
 // Esc closes.

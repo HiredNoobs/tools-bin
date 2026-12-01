@@ -5,9 +5,9 @@ import qs
 import qs.components
 import qs.services
 
-// Settings › Bluetooth, in place of blueman: on/off, this computer's name and visibility,
-// paired devices (connect, battery, trust, block, rename, forget) and scanning for new ones to
-// pair. Through Quickshell's BlueZ support; only renaming the adapter goes through busctl.
+// Settings › Bluetooth: on/off, this computer's name and visibility, paired devices (connect,
+// battery, trust, block, rename, forget) and scanning for new ones to pair. Through Quickshell's
+// BlueZ support; only renaming the adapter goes through busctl.
 Column {
     id: root
 

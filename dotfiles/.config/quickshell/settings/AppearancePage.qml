@@ -261,8 +261,8 @@ Column {
             onPicked: source => ShellSettings.colourSource = source
         }
 
-        // The scheme: background, text, then the terminal's colours; spaced from the divider
-        // above like a row's text
+        // The scheme: background, text, accent, then the terminal's colours; spaced from the
+        // divider above like a row's text
         Row {
             x: 16
             spacing: 6

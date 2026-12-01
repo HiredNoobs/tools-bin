@@ -2,13 +2,13 @@ import QtQuick
 import qs
 
 // The search box at the top of the launcher's menus, the overview and the settings window: a
-// magnifier, the text and a placeholder. Esc clears the text first, then (empty) emits
-// `escaped`, which closes whatever it's in; Enter emits `accepted` (with Shift held or not).
-// With `columns` set it also moves a selection through a grid of that many columns (1 for a
-// list): Up/Down by a row, Tab/Backtab by one, Left/Right by one while the text is empty (they
-// edit it otherwise), PageUp/PageDown by `pageRows` rows; each emits `moved`, and `stepped()`
-// keeps the owner's index within its list. Other keys go to `keyPressed` first, for anything
-// else the box needs (accept the event to keep it).
+// magnifier, the text and a placeholder. Esc clears the text first, then (empty) emits `escaped`,
+// which closes whatever it's in; Enter emits `accepted` (with Shift held or not). With `columns`
+// set it also moves a selection through a grid of that many columns (1 for a list): Up/Down by a
+// row, Tab/Backtab by one, Left/Right by one in a grid while the text is empty (they edit it
+// otherwise), PageUp/PageDown by `pageRows` rows; each emits `moved`, and `stepped()` keeps the
+// owner's index within its list. Other keys go to `keyPressed` first, for anything else the box
+// needs (accept the event to keep it).
 Rectangle {
     id: root
 

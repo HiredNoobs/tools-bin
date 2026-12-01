@@ -262,8 +262,7 @@ PanelWindow {
         onCloseRequested: root.closePanel()
     }
 
-    // On the focused monitor only, and waiting while a panel is open since both drop from
-    // the right
+    // On the focused monitor only, and waiting while any panel is open
     NotificationPopups {
         id: popups
         shown: root.openPanel === "" && Hyprland.focusedMonitor?.name === root.screen.name
@@ -334,8 +333,8 @@ PanelWindow {
         AppsPanel {}
     }
 
-    // With Theme.launcherAttached, hanging under the clock: Super+Space, Print and the system
-    // panel's Wallpaper button
+    // With Theme.launcherAttached, hanging under the clock: Super+Space, Print and the wallpaper
+    // picker (Super+B, or Settings › Appearance)
     Component {
         id: launcherPanel
         LauncherContent {}

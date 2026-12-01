@@ -14,8 +14,8 @@ end
 
 -- Settings saved from Quickshell, if there are any. They're this machine's own: not in the repo,
 -- and the setup script's rsync leaves them in place
-require_optional("monitors") -- Monitor layout (the display panel)
-require_optional("input") -- Keyboard, mouse and touchpad (Settings › Input)
+require_optional("monitors") -- Monitor layout (Settings › Displays)
+require_optional("input") -- Keyboard, mouse and touchpad (Settings › Keyboard and mouse)
 require_optional("appearance") -- Cursor and the shell's icons (Settings › Appearance)
 
 -- Per-monitor workspaces and app placement

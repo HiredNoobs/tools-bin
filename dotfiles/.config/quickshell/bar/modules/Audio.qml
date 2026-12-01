@@ -2,7 +2,8 @@ import QtQuick
 import Quickshell.Services.Pipewire
 import qs.components
 
-// Speaker icon showing mute and volume level.
+// Speaker icon showing mute and volume level, or the device's own icon (headphones, a headset…)
+// when the sink reports its form factor.
 // Left click opens the audio panel (wired up in Bar.qml).
 BarText {
     id: root

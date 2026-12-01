@@ -19,8 +19,8 @@ Singleton {
     property var lastChecked: null
     property bool failed: false
 
-    // A check asked for before we know checkupdates is there (e.g. the IPC call that created
-    // this singleton) runs once we do
+    // A check asked for before we know checkupdates is there (e.g. `qs ipc call updates check`
+    // straight after the shell starts) runs once we do
     property bool pending: false
 
     function check(): void {

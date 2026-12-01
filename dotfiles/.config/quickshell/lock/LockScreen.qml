@@ -6,7 +6,7 @@ import Quickshell.Wayland
 import qs
 
 // The lockscreen: a session lock with one surface per screen (see LockContent), and the
-// password checked through PAM (the `login` stack, as the fallback hyprlock.conf uses).
+// password checked through PAM (the `login` stack, which hyprlock's own PAM service includes).
 // The password typed is shared, so any screen can take it. `preview()` shows the same thing in
 // an ordinary window, for trying it out without locking: any password closes it, unchecked, so
 // trying it can't count towards pam_faillock's lockout; its power buttons do nothing.

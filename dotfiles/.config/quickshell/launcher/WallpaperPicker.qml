@@ -4,7 +4,7 @@ import qs
 import qs.components
 import qs.services
 
-// Opened from the system panel's Wallpaper button: thumbnails of ~/Pictures/wallpapers, with
+// Opened with Super+B or from Settings › Appearance: thumbnails of ~/Pictures/wallpapers, with
 // the current one marked. Type to filter by name; arrows or Tab/Shift+Tab move, Enter or a
 // click sets it (see Wallpaper), Esc clears the search and then closes.
 Item {

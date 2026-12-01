@@ -455,8 +455,8 @@ Singleton {
                 root.readQtFont();
                 root.pruneOriginals();
                 root.checkMatch();
-                // Icons chosen before the shell followed them (or elsewhere): the shell uses them
-                // from its next start
+                // Icons set elsewhere that the shell isn't using yet: it uses them from its next
+                // start
                 if (root.iconTheme !== "" && root.iconTheme !== Quickshell.env("QS_ICON_THEME")) {
                     root.writeHyprEnv();
                     root.setIconEnv(root.iconTheme);
