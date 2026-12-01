@@ -47,14 +47,25 @@ for _, modal_title in ipairs(modal_titles) do
 end
 
 -- Steam's floating windows (the updater, dialogs) are centred on the screen they open on; left
--- alone they place themselves on XWayland's whole desktop, i.e. across both screens. Its menus
--- are untitled windows and stay where Steam puts them.
+-- alone they centre themselves on XWayland's desktop, which has the screens side by side, and
+-- land on the edge of one. Its menus are untitled windows and stay where Steam puts them.
 hl.window_rule({
     match = {
         class = "steam",
         initial_title = ".+"
     },
     center = true
+})
+
+-- The updater (the only floating window titled just "Steam") does that again once it's open, so
+-- it can't move or resize itself
+hl.window_rule({
+    match = {
+        class = "steam",
+        initial_title = "Steam",
+        float = true
+    },
+    suppress_event = "x11configurerequest"
 })
 
 hl.window_rule({
