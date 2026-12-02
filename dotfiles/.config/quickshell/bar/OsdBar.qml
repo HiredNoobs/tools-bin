@@ -4,8 +4,9 @@ import qs.components
 import qs.osd
 import qs.services
 
-// The on-screen display hanging under the middle of the bar, joined like the panels, when it's
-// attached (Theme.osdAttached; see OsdState). Only on the screen it's for.
+// The on-screen display hanging under the middle of the bar, joined like the panels, when it can
+// (Screens.osdHangs: attached, and the bar shown with nothing under its middle; see OsdState).
+// Only on the screen it's for.
 Item {
     id: root
 

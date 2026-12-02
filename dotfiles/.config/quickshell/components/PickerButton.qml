@@ -1,5 +1,4 @@
 import QtQuick
-import qs
 
 // A button naming the current choice, with a chevron, that opens a list of the choices (lit
 // while it's open)

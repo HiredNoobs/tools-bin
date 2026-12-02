@@ -4,8 +4,8 @@ import Quickshell.Wayland
 import qs
 import qs.services
 
-// The on-screen display floating near the bottom of the screen, when it isn't attached to the
-// bar (Theme.osdAttached; see OsdState). Clicks go through it.
+// The on-screen display floating near the bottom of the screen, when it can't hang from the bar
+// (Screens.osdHangs; see OsdState). Clicks go through it.
 PanelWindow {
     id: root
 

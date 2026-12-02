@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.bar
@@ -50,7 +49,7 @@ ShellRoot {
         Clipboard.entries;
         // Keeps the shell's icons the same as Appearance's
         Appearance.loaded;
-        // Gives a local hypridle config the current lock commands
+        // Keeps a local hypridle config's general block and commands in step with hypridle.conf
         IdleSettings.defaultLoaded;
     }
 
@@ -270,7 +269,7 @@ ShellRoot {
         }
     }
 
-    // Volume, mic and brightness keys, when the pop-up isn't attached to the bar (OsdState)
+    // The volume, mic and brightness pop-up when it can't hang from the bar (Screens.osdHangs)
     Osd {}
 
     // `qs ipc call osd volume up|down|mute`, `mic` and `brightness up|down`; keybinds.lua calls
@@ -330,7 +329,8 @@ ShellRoot {
         id: switcher
     }
 
-    // Driven by the Alt+Tab binds: `qs ipc call switcher next <session>`, `prev`, `commit`
+    // Driven by the Alt+Tab binds: `qs ipc call switcher next <session>`, `prev`, `commit`, and
+    // `cancel` (closes it without switching)
     IpcHandler {
         target: "switcher"
 

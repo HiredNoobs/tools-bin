@@ -4,7 +4,7 @@ For Arch only, installed with ``setup hypr``.
 
 Hyprland with a Quickshell desktop shell (``dotfiles/.config/quickshell``): the bar and its panels, notifications, launcher, lock screen, a matching SDDM login theme, and a settings window (``Super`` + ``I``) for sound, network, Bluetooth, displays, input, power, default apps, appearance and the shell itself.
 
-The initial configuration was based on:
+Credits:
 
 - Hyprland: [gaurav23b's simple-hyprland](https://github.com/gaurav23b/simple-hyprland)
 - Wallpapers: [nordic-wallpapers](https://github.com/linuxdotexe/nordic-wallpapers)

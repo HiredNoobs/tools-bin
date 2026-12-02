@@ -1,5 +1,4 @@
 import QtQuick
-import qs
 
 // A panel section's heading (PanelSection) with controls on the right, e.g. an on/off switch
 Item {

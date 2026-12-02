@@ -171,7 +171,7 @@ Item {
             if (shift)
                 Exec.viaHyprland(input, "");
             else
-                Exec.inTerminal(`--hold sh -c ${Exec.quote(input)}`);
+                Exec.inTerminal(`sh -c ${Exec.quote(input)}`, true);
         } else {
             launch(results[selected]);
         }

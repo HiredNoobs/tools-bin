@@ -1,5 +1,4 @@
 import QtQuick
-import qs
 import qs.components
 
 // A number setting on a slider, with its value shown beside it. `value` is what's saved; the

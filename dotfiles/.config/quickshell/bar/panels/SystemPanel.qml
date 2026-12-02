@@ -195,7 +195,7 @@ Column {
                     PanelButton {
                         visible: Updates.packages.length > 0
                         label: "Update"
-                        onClicked: root.run(() => Exec.inTerminal("--hold sh -c 'sudo pacman -Syu; qs ipc call updates check'"))
+                        onClicked: root.run(() => Exec.inTerminal("sh -c 'sudo pacman -Syu; qs ipc call updates check'", true))
                     }
                 }
             }

@@ -54,12 +54,14 @@ Singleton {
         viaHyprland(command, `{ float = true, center = true${size} }`);
     }
 
-    // A terminal app (a shell command) in a floating terminal at half the monitor size
-    function inTerminal(command: string): void {
-        floating(`${terminal} ${command}`, true);
+    // A shell command in a floating terminal at half the monitor size; with `hold`, the terminal
+    // stays open after it ends (kitty's --hold)
+    function inTerminal(command: string, hold: bool): void {
+        floating(`${terminal}${hold ? " --hold" : ""} ${command}`, true);
     }
 
-    // A folder in the default file manager (Settings › Default apps, as Super+E), or in yazi
+    // A folder in the default file manager (Settings › Default apps, as Super+E), or in yazi in the
+    // terminal
     function openFolder(path: string): void {
         floating(`~/.config/hypr/scripts/open-default inode/directory ${quote(terminal + " yazi")} ${quote(path)}`, true);
     }

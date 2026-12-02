@@ -2,7 +2,6 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import qs
 
 // What's on screen, kept across a restart the shell does itself (changing its icons, see
 // Appearance, or Settings › Shell's restart button): whether the settings window is open, its

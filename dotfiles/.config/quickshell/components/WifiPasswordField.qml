@@ -1,5 +1,4 @@
 import QtQuick
-import qs
 
 // A Wi-Fi network's password with a Connect button, under a secured network in the
 // connectivity panel and Settings › Network. Empty and focused each time it shows; Enter or

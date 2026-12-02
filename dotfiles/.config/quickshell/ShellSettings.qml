@@ -61,7 +61,8 @@ Singleton {
     property alias popupSeconds: adapter.popupSeconds
     // Pop-ups on screen at once; more wait their turn
     property alias maxPopups: adapter.maxPopups
-    // Volume sliders in the settings window go up to 150% (software boost, may distort)
+    // Volume goes up to 150% (software boost, may distort): every slider, the pop-up and the
+    // volume keys
     property alias volumeBoost: adapter.volumeBoost
     // Nightlight's warmth in kelvin, and whether it follows a schedule ("HH:MM" times)
     property alias nightlightTemperature: adapter.nightlightTemperature

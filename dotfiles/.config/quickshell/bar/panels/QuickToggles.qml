@@ -12,7 +12,7 @@ import qs.services
 Column {
     id: root
 
-    readonly property BluetoothAdapter adapter: Bluetooth.defaultAdapter
+    readonly property BluetoothAdapter adapter: BluetoothControl.adapter
     readonly property PwNode mic: Pipewire.defaultAudioSource
 
     spacing: 12
@@ -24,7 +24,7 @@ Column {
 
     // Rebuilt with every change (a click included); the tiles below are kept by label
     readonly property var toggles: [
-        ...(Networking.devices.values.some(d => d.type === DeviceType.Wifi) ? [{
+        ...(NetworkConnections.wifiDevice ? [{
             icon: Networking.wifiEnabled ? "\u{F05A9}" : "\u{F05AA}",
             label: "Wi-Fi",
             on: Networking.wifiEnabled,

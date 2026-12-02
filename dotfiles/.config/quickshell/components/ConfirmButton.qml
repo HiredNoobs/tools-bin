@@ -1,5 +1,4 @@
 import QtQuick
-import qs
 
 // A button for something that can't be undone (forgetting a network or a device): the first
 // click arms it (lit, saying `armedLabel`), and a second within three seconds does it
