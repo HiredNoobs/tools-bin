@@ -71,6 +71,8 @@ Item {
             width: root.scrolling ? implicitWidth : titleArea.width
             elide: root.scrolling ? Text.ElideNone : Text.ElideRight
             verticalAlignment: Text.AlignVCenter
+            // As written: a web page sets its own title, and markup in it could fetch images
+            textFormat: Text.PlainText
             text: `${root.player?.trackTitle ?? ""}${root.artist ? `  ·  ${root.artist}` : ""}`
             font.family: Theme.fontFamily
             font.pixelSize: Theme.fontSize
