@@ -377,8 +377,7 @@ Singleton {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
-            // A config reload (Hyprland does one whenever monitors.lua is written) starts again
-            // from the saved layout, main screen included
+            // A config reload starts again from the saved layout, main screen included
             if (event.name === "configreloaded")
                 savedFile.reload();
             if (["monitoradded", "monitoraddedv2", "monitorremoved", "monitorremovedv2", "configreloaded"].includes(event.name))

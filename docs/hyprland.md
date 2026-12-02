@@ -41,6 +41,8 @@ These are written from the settings window and kept out of the setup's rsync, so
 
 Delete one to go back to the repo's defaults.
 
+Hyprland doesn't reload its config when these or the repo's files change: ``setup hypr`` reloads it, otherwise run ``hyprctl reload``.
+
 ## Login screen
 
 The SDDM theme (``system/usr/share/sddm/themes/quickshell-lock``) looks like the lock screen because it is the same ``lock/LockLayout.qml``, copied in by setup: changes to that file reach SDDM only after ``setup hypr`` runs again. The shell shares the wallpaper, colours and avatar in ``/var/lib/quickshell-lock``, and a NetworkManager dispatcher script (``system/etc/NetworkManager/dispatcher.d/90-quickshell-lock``) keeps the Wi-Fi name in ``/run/quickshell-lock``.

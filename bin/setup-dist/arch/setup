@@ -135,6 +135,11 @@ function configure_hyprland {
   rsync -av --delete "$ROOT/dotfiles/.config/swappy/"   "$XDG_CONFIG_HOME/swappy/"
 
   configure_fish
+
+  # Hyprland doesn't reload its config by itself (misc.disable_autoreload)
+  if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+    hyprctl reload
+  fi
 }
 
 function configure_docker {

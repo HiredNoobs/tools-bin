@@ -69,6 +69,10 @@ hl.config({
         allow_session_lock_restore = true,
         -- Black, rather than the "lockscreen died" message, while it does (ms)
         lockdead_screen_delay = 4000,
+        -- The config is reloaded on request (hyprctl reload, setup hypr), not whenever a file it
+        -- loads changes: the settings window writes those files, and a reload would undo live
+        -- changes not saved yet (the monitors)
+        disable_autoreload = true,
         vrr = 3 -- Only for fullscreen windows with video or game content
     },
     render = {
