@@ -44,9 +44,9 @@ Scope {
         password = "";
         message = "";
         checkCaps();
-        // Locked here but not holding the lock (refused, e.g. hyprlock had it when this shell
-        // started, and has since unlocked): ask for it afresh
-        if (locked && !sessionLock.secure)
+        // Locked here but the lock ended (refused, e.g. hyprlock had it when this shell started,
+        // and has since unlocked): ask for it afresh. One still being granted is left to finish.
+        if (locked && !sessionLock.locked)
             locked = false;
         locked = true;
         flag.write("locked\n");
@@ -93,8 +93,11 @@ Scope {
                 respond(root.password);
         }
 
+        // A PAM error (onError has said so) isn't a wrong password
         onCompleted: result => {
             root.busy = false;
+            if (result === PamResult.Error)
+                return;
             if (result === PamResult.Success) {
                 root.unlocked();
                 return;
@@ -198,15 +201,19 @@ Scope {
         }
     }
 
-    // Locked when the shell last stopped: lock again straight away
+    // Locked when the shell last stopped: lock again straight away. Read synchronously as the
+    // shell is made (blockLoading, Component.onCompleted), which is before a reloaded shell takes
+    // over the lock, so it takes it over locked rather than letting it go for a moment.
     DeletableFile {
         id: flag
         path: Quickshell.statePath("locked")
+        blockLoading: true
         printErrors: false
-        onLoaded: {
-            if (text().trim() === "locked")
-                root.lock();
-        }
+    }
+
+    Component.onCompleted: {
+        if (flag.text().trim() === "locked")
+            lock();
     }
 
     Timer {

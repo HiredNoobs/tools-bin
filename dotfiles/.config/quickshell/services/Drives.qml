@@ -7,7 +7,8 @@ import Quickshell.Io
 // Removable drives (USB sticks, SD cards) via udisks: their state, open/mount/unmount/eject, and
 // mounting them when they're plugged in (or found at start), with a notification. Encrypted
 // partitions (BitLocker, LUKS) unlock with a password or recovery key, then mount like the
-// rest; swap and RAID/LVM partitions are left alone.
+// rest; swap and RAID/LVM partitions are left alone. Plugged in while the screen is locked, they
+// wait until it unlocks, so a filesystem someone plugs into the locked machine isn't read.
 Singleton {
     id: root
 
@@ -23,6 +24,10 @@ Singleton {
     // Partitions seen already (by cryptPath or path), so each is only mounted when it first
     // appears: a drive's partitions can show up a moment after the drive itself
     property var known: []
+    // The screen is locked (set by shell.qml), and the partitions plugged in meanwhile (keys as
+    // `known`), mounted once it unlocks
+    property bool locked: false
+    property var waiting: []
     readonly property var encryptions: ["crypto_LUKS", "BitLocker"]
     readonly property var unmountable: [...encryptions, "swap", "LVM2_member", "linux_raid_member"]
     // The encrypted partition being unlocked (its cryptPath, "" when none)
@@ -176,21 +181,14 @@ Singleton {
             partitions: (d.children ?? (d.fstype ? [d] : [])).filter(p => p.fstype).map(toPartition)
         }));
 
-        // New partitions: mount what can be, one after the other, telling how it went
-        const key = p => p.cryptPath || p.path;
+        // New partitions: mounted, or kept for later while the screen is locked
         const seen = known;
-        known = [].concat(...drives.map(d => d.partitions.map(key)));
-        for (const drive of drives) {
-            const steps = drive.partitions
-                .filter(p => !seen.includes(key(p)) && !p.mountpoint && !unmountable.includes(p.fstype))
-                .map(p => {
-                    const device = Exec.quote(p.path);
-                    const name = Exec.quote(p.label);
-                    return `if udisksctl mount --no-user-interaction -b ${device} >/dev/null 2>"$err"; then notify-send -a Drives -i drive-removable-media "Mounted "${name} "$(findmnt -no TARGET ${device})"; else notify-send -a Drives -i drive-removable-media "Couldn't mount "${name} "$(tail -n 1 "$err" | sed 's/^Error.*: //')"; fi`;
-                });
-            if (steps.length > 0)
-                Exec.run(`err=$(mktemp); ${steps.join("; ")}; rm -f "$err"`);
-        }
+        known = [].concat(...drives.map(d => d.partitions.map(keyOf)));
+        const fresh = drives.map(d => d.partitions.filter(p => !seen.includes(keyOf(p))));
+        if (locked)
+            waiting = [...waiting, ...[].concat(...fresh).map(keyOf)];
+        else
+            fresh.forEach(partitions => automount(partitions));
 
         if (pendingOpen !== "") {
             const partition = partitionByPath(pendingOpen);
@@ -199,6 +197,33 @@ Singleton {
                 showFiles(partition.mountpoint);
             }
         }
+    }
+
+    // A partition, by its cryptPath or path
+    function keyOf(partition: var): string {
+        return partition.cryptPath || partition.path;
+    }
+
+    // Mounts what can be of a drive's partitions, one after the other, telling how it went
+    function automount(partitions: var): void {
+        const steps = partitions
+            .filter(p => !p.mountpoint && !unmountable.includes(p.fstype))
+            .map(p => {
+                const device = Exec.quote(p.path);
+                const name = Exec.quote(p.label);
+                return `if udisksctl mount --no-user-interaction -b ${device} >/dev/null 2>"$err"; then notify-send -a Drives -i drive-removable-media "Mounted "${name} "$(findmnt -no TARGET ${device})"; else notify-send -a Drives -i drive-removable-media "Couldn't mount "${name} "$(tail -n 1 "$err" | sed 's/^Error.*: //')"; fi`;
+            });
+        if (steps.length > 0)
+            Exec.run(`err=$(mktemp); ${steps.join("; ")}; rm -f "$err"`);
+    }
+
+    // Unlocked: the partitions plugged in meanwhile that are still there
+    onLockedChanged: {
+        if (locked || waiting.length === 0)
+            return;
+        const keys = waiting;
+        waiting = [];
+        drives.forEach(d => automount(d.partitions.filter(p => keys.includes(keyOf(p)))));
     }
 
     Component.onCompleted: refresh()

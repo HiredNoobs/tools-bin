@@ -145,6 +145,13 @@ ShellRoot {
         id: lockScreen
     }
 
+    // Plugged-in drives wait to be mounted while the screen is locked
+    Binding {
+        target: Drives
+        property: "locked"
+        value: lockScreen.locked
+    }
+
     // `qs ipc call lock lock`, `secure` for whether it holds the lock, or `preview` to see it
     // in a window without locking
     IpcHandler {
