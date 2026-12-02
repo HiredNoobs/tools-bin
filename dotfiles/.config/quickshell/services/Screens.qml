@@ -17,10 +17,11 @@ Singleton {
     // launcher), which a volume pop-up hanging there would cover (set by shell.qml)
     property var middleTaken: []
 
-    // The monitors whose shown workspace has a window fullscreen proper (mode 2), drawn over the
-    // bar's layer; a maximised window (mode 1) leaves the bar in sight
+    // The monitors whose shown workspace has a window fullscreen proper (mode 2, or 3 for one
+    // maximised and then made fullscreen: the modes are bits), drawn over the bar's layer; a
+    // maximised window (mode 1) leaves the bar in sight
     readonly property var fullscreenOn: Hyprland.toplevels.values
-        .filter(window => window.lastIpcObject?.fullscreen === 2 && window.workspace && window.workspace === window.workspace.monitor?.activeWorkspace)
+        .filter(window => ((window.lastIpcObject?.fullscreen ?? 0) & 2) !== 0 && window.workspace && window.workspace === window.workspace.monitor?.activeWorkspace)
         .map(window => window.workspace.monitor.name)
 
     // The focused monitor's name ("" before Hyprland has said)

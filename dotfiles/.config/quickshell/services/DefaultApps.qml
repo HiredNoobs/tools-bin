@@ -374,11 +374,13 @@ Singleton {
         }
     }
 
-    // Read synchronously and edited in place, so editing never replaces lines not read yet
+    // Every read (the reload before each edit too) is synchronous and edited in place, so an edit
+    // starts from the file as it is, with other tools' changes (xdg-mime, a browser's "make
+    // default"), and never replaces lines not read yet
     FileView {
         id: mimeapps
         path: `${Exec.configDir}/mimeapps.list`
-        blockLoading: true
+        blockAllReads: true
         blockWrites: true
         printErrors: false
     }

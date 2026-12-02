@@ -101,6 +101,11 @@ local function is_under(point, window, border)
         and point.y >= box.top - border and point.y < box.bottom + border
 end
 
+-- Whether two workspaces are the same one: by name, as named workspaces (games) have no id here
+local function same_workspace(a, b)
+    return a ~= nil and b ~= nil and a.name == b.name
+end
+
 -- The tiled window a drag starting now picks up: the one under the cursor, unless a floating
 -- window is over it (floating windows are always on top), on the shown workspace or an open
 -- special workspace over it
@@ -115,14 +120,14 @@ local function tiled_under_cursor()
     local border = hl.get_config("general.border_size")
     local tiled = nil
     for _, window in ipairs(hl.get_windows({ mapped = true })) do
-        local on = window.workspace and window.workspace.id
-        local shown = window.pinned or on == workspace.id or (special and on == special.id)
+        local on = window.workspace
+        local shown = window.pinned or same_workspace(on, workspace) or same_workspace(on, special)
         if shown and not window.hidden and is_under(cursor, window, border) then
             if window.floating then
                 return nil
             end
             -- The special workspace's windows cover the ones beneath
-            if not tiled or on ~= workspace.id then
+            if not tiled or not same_workspace(on, workspace) then
                 tiled = window
             end
         end
@@ -162,8 +167,9 @@ local function landing(window)
     local cursor = hl.get_cursor_pos()
 
     local nearest, nearest_distance = nil, math.huge
-    for _, other in ipairs(hl.get_workspace_windows(workspace.id)) do
-        if not other.floating and not other.hidden and other.address ~= window.address then
+    for _, other in ipairs(hl.get_windows({ mapped = true })) do
+        if same_workspace(other.workspace, workspace) and not other.floating and not other.hidden
+            and other.address ~= window.address then
             local cell = cell_around(window_box(other), layout)
             local distance = distance_squared(cursor, cell)
             if distance < nearest_distance then

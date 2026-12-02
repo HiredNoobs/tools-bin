@@ -17,16 +17,17 @@ Singleton {
     readonly property var icons: ["\u{F007B}", "\u{F007C}", "\u{F007E}", "\u{F0080}", "\u{F0082}", "\u{F0079}"]
     readonly property string icon: charging || plugged ? "\u{F0084}" : icons[Math.min(icons.length - 1, Math.floor(capacity / 100 * icons.length))]
 
-    // "critical" at 20% or below and "low" at 30% or below while running down, otherwise ""
-    readonly property string warning: !present || charging || plugged ? "" : capacity <= 20 ? "critical" : capacity <= 30 ? "low" : ""
+    // "critical" at the critical level (Settings › Power and idle) or below and "low" at the warning
+    // level or below while running down, otherwise ""
+    readonly property string warning: !present || charging || plugged ? "" : capacity <= ShellSettings.batteryCritical ? "critical" : capacity <= ShellSettings.batteryWarn ? "low" : ""
 
-    // Green charging, amber at 30%, red at 20%
+    // Green charging, amber at the warning level, red at the critical one
     readonly property color colour: {
         if (charging)
             return Theme.charging;
-        if (capacity <= 20)
+        if (capacity <= ShellSettings.batteryCritical)
             return Theme.critical;
-        if (capacity <= 30)
+        if (capacity <= ShellSettings.batteryWarn)
             return Theme.warning;
         return Theme.accent;
     }

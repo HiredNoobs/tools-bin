@@ -87,8 +87,11 @@ Rectangle {
     signal windowDragged(HyprlandToplevel toplevel, point position)
     signal windowDropped(HyprlandToplevel toplevel, point position)
 
-    readonly property real monitorWidth: monitor ? monitor.width / monitor.scale : 1920
-    readonly property real monitorHeight: monitor ? monitor.height / monitor.scale : 1080
+    // The monitor's size as windows are laid out on it: its mode's, turned by a quarter or three
+    // quarters' rotation (transform 1, 3, 5, 7), over its scale
+    readonly property bool rotated: (monitor?.lastIpcObject?.transform ?? 0) % 2 === 1
+    readonly property real monitorWidth: monitor ? (rotated ? monitor.height : monitor.width) / monitor.scale : 1920
+    readonly property real monitorHeight: monitor ? (rotated ? monitor.width : monitor.height) / monitor.scale : 1080
     readonly property real scaleFactor: width / monitorWidth
 
     implicitWidth: 260

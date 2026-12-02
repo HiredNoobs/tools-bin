@@ -82,8 +82,12 @@ Item {
             if (root.moveOnRelease)
                 root.moved(root.dragValue);
         }
+        // scrollStep per wheel notch (120), in proportion for the finer steps of touchpads and
+        // smooth wheels; sideways scrolling doesn't move it
         onWheel: event => {
-            const step = event.angleDelta.y > 0 ? root.scrollStep : -root.scrollStep;
+            if (event.angleDelta.y === 0)
+                return;
+            const step = root.scrollStep * event.angleDelta.y / 120;
             root.moved(Math.max(root.from, Math.min(root.to, root.value + step)));
         }
     }
