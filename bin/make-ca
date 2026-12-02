@@ -1,28 +1,21 @@
 #!/usr/bin/env bash
 #
-# Usage: make-ca <CN> [--outdir DIR] [--force]
-#
-# Won't replace an existing CA without --force, as that invalidates every cert it signed.
+# Usage: make-ca <CN> [--outdir DIR]
 
 THIS=$(realpath "$0")
 HERE=$(dirname "$THIS")
 
 source "$HERE/lib/logging.sh"
 
-set -euo pipefail
-
 # -----------------------------------------------------
 # Parsing args
 # -----------------------------------------------------
 
 OUTDIR="$PWD"
-FORCE=false
-POSITIONAL_ARGS=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --outdir|-o) OUTDIR="$2"; shift 2;;
-    --force|-f) FORCE=true; shift;;
     --) shift; while [[ $# -gt 0 ]]; do POSITIONAL_ARGS+=("$1"); shift; done;;
     -*) log_error "Unknown option: $1"; exit 1;;
     *) POSITIONAL_ARGS+=("$1"); shift;;
@@ -41,17 +34,11 @@ mkdir -p "$OUTDIR"
 CA_KEY="${OUTDIR}/ca.key"
 CA_CRT="${OUTDIR}/ca.crt"
 
-if [[ "$FORCE" != true && ( -e "$CA_KEY" || -e "$CA_CRT" ) ]]; then
-  log_error "A CA already exists in $OUTDIR (--force to replace it)."
-  exit 1
-fi
-
 log_info "Generating CA private key..."
 openssl genrsa -out "$CA_KEY" 4096
 
 # Create temporary OpenSSL config for CA extensions
 CA_CONFIG=$(mktemp)
-trap 'rm -f "$CA_CONFIG"' EXIT
 
 {
   echo "[req]"

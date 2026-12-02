@@ -21,7 +21,8 @@ function _kns_completions {
 complete -F _kns_completions kns
 
 # -----------------------------------------------------
-# deployment: its commands (the script's command_* functions), then namespaces for status
+# deployment: its commands, read from the script (its command_* functions), then the context's
+# namespaces for status
 # -----------------------------------------------------
 
 function _deployment_completions {
@@ -38,17 +39,12 @@ function _deployment_completions {
 complete -F _deployment_completions deployment
 
 # -----------------------------------------------------
-# vsecret: its commands, the secrets in labv2/production and their keys
+# vsecret: commands, the secrets in labv2/production and their keys (both read from Vault, so
+# they need a token; nothing is offered without one)
 # -----------------------------------------------------
 
-# The secrets and keys are read from Vault, so they need a token; nothing is offered without one.
-
-# $1 = the command. vsecret takes a path without a "/" as production's, so ls is offered
-# production's folders in full, and the others its secrets.
 function _vsecret_paths {
-  local filter='.[] | select(endswith("/") | not)'
-  [[ "$1" == ls ]] && filter='.[] | select(endswith("/")) | "production/" + .'
-  vault kv list -format=json -mount=labv2 production 2> /dev/null | jq -r "$filter" 2> /dev/null
+  vault kv list -format=json -mount=labv2 production 2> /dev/null | jq -r '.[]' 2> /dev/null
 }
 
 function _vsecret_keys {
@@ -84,7 +80,7 @@ function _vsecret_completions {
 
   case "${#words[@]}" in
     0) _tools_bin_reply "ls get set unset edit help";;
-    1) [[ "${words[0]}" =~ ^(ls|get|set|unset|edit)$ ]] && _tools_bin_reply "$(_vsecret_paths "${words[0]}")";;
+    1) [[ "${words[0]}" =~ ^(ls|get|set|unset|edit)$ ]] && _tools_bin_reply "$(_vsecret_paths)";;
     *)
       case "${words[0]}" in
         get) [[ "${#words[@]}" -eq 2 ]] && _tools_bin_reply "$(_vsecret_keys "${words[1]}")";;
@@ -202,8 +198,7 @@ complete -F _content_dl_completions content-dl
 function _tools_bin_options {
   local options
   case "$1" in
-    make-ca) options="--outdir --force";;
-    make-truststore) options="--outdir";;
+    make-ca|make-truststore) options="--outdir";;
     make-cert|make-keystore) options="--outdir --ca-key --ca-crt";;
     secret-merge) options="--unset --generate --help";;
     secret-compare) options="--help";;

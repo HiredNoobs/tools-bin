@@ -8,6 +8,21 @@ function get_latest_release {
   curl -fsSL https://api.github.com/repos/"$1"/releases/latest | grep '"tag_name":' | cut -d'"' -f4
 }
 
+# Downloads $1 to $3, keeping it only when its sha256 is $2
+function download_checked {
+  local url sha256 file
+  url="$1"
+  sha256="$2"
+  file="$3"
+
+  curl -fsSL "$url" -o "$file" || return 1
+  if ! sha256sum --check --status <<< "$sha256  $file"; then
+    log_error "Checksum mismatch for $url."
+    rm -f "$file"
+    return 1
+  fi
+}
+
 # Clones if not already cloned or pulls updates if exists
 # Returns:
 #   0 = no changes
@@ -107,4 +122,21 @@ function add_user_to_group {
   if ! id -nG "$user" | grep -qw "$group"; then
     sudo usermod -aG "$group" "$user"
   fi
+}
+
+function first {
+  echo "${1%% *}"
+}
+
+function list {
+  local item i
+  for item in "$@"; do
+    for i in $item; do
+      echo "  $i"
+    done
+  done
+}
+
+function count {
+  echo "$1" | wc -w
 }

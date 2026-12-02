@@ -11,7 +11,7 @@ function pacman_install {
 }
 
 function configure_bash {
-  pacman_install bash-completion starship
+  sudo pacman -S --needed bash-completion starship
   rsync -av "$ROOT/dotfiles/.bashrc" ~/.bashrc
   # 40-host is generated per host by context-setup
   rsync -av --delete --exclude "40-host" "$ROOT/dotfiles/.config/bashrc/" "$XDG_CONFIG_HOME/bashrc/"
@@ -19,16 +19,48 @@ function configure_bash {
 }
 
 function configure_fish {
-  pacman_install fish starship
-  # Without --delete: fish keeps its own state here (fish_variables, funcsave'd functions), and
-  # context-setup writes conf.d/40-host.fish
-  rsync -av "$ROOT/dotfiles/.config/fish/" "$XDG_CONFIG_HOME/fish/"
+  sudo pacman -S --needed --noconfirm fish starship
+  # conf.d/40-host.fish is generated per host by context-setup
+  rsync -av --delete --exclude "conf.d/40-host.fish" "$ROOT/dotfiles/.config/fish/" "$XDG_CONFIG_HOME/fish/"
   rsync -av "$ROOT/dotfiles/.config/starship.toml" "$XDG_CONFIG_HOME/starship.toml"
 }
 
-function configure_hyprland {
-  local cursor_version cursor downloads
+# Catppuccin cursors: the red one is the default, the others go with Settings › Appearance's
+# presets. A pinned release, each zip checked against its sha256 (the release publishes none, so
+# these are the zips' own). Bump the version and the checksums together.
+CURSORS_VERSION="v2.0.0"
+declare -A CURSORS_SHA256=(
+  [latte-red]="1a203d7029f7770aa71e1f65833acdef3d709cdabe079459eddd32a1f115e89e"
+  [latte-mauve]="a7fc7dc57c7121bd8f1873dbfd5ce35ab317c6b472fcf69681b3a17d2649220e"
+  [frappe-blue]="6133983b33e07b3dc50b3a833a2a2f9fb45af4fb16b39ad13c8b78381f7c9e9c"
+  [mocha-mauve]="971e113a49de65529b3b706ce8529c1c80f22b2828b9c2f4732b3363fb69fcbb"
+)
 
+# Each theme is downloaded only when its directory doesn't hold this release, recorded in its
+# .version once unpacked.
+function install_cursors {
+  local icons="$HOME/.local/share/icons" cursor theme tmp
+
+  mkdir -p "$icons"
+  tmp=$(mktemp -d)
+  for cursor in "${!CURSORS_SHA256[@]}"; do
+    theme="catppuccin-$cursor-cursors"
+    if [[ "$(cat "$icons/$theme/.version" 2> /dev/null)" == "$CURSORS_VERSION" ]]; then
+      continue
+    fi
+
+    if ! download_checked "https://github.com/catppuccin/cursors/releases/download/$CURSORS_VERSION/$theme.zip" \
+           "${CURSORS_SHA256[$cursor]}" "$tmp/$theme.zip"; then
+      rm -rf "$tmp"
+      return 1
+    fi
+    unzip -o "$tmp/$theme.zip" -d "$icons"
+    echo "$CURSORS_VERSION" > "$icons/$theme/.version"
+  done
+  rm -rf "$tmp"
+}
+
+function configure_hyprland {
   log_info "Configuring hyprland."
   log_info "Installing dependencies."
 
@@ -37,7 +69,7 @@ function configure_hyprland {
     sddm pipewire pipewire-audio pipewire-pulse wireplumber xdg-desktop-portal xdg-desktop-portal-hyprland \
     xdg-desktop-portal-gtk udisks2 brightnessctl ddcutil pamixer playerctl quickshell bluez libnotify wl-clipboard libqalculate pacman-contrib power-profiles-daemon \
     yazi kitty firefox grim slurp swappy htop btop nvtop \
-    networkmanager unzip python-dbus python-gobject xdg-terminal-exec \
+    networkmanager rsync unzip python-dbus python-gobject xdg-terminal-exec \
     qt5-wayland qt6-wayland qt6-imageformats qt5ct qt6ct kvantum-qt5 kvantum adw-gtk-theme papirus-icon-theme capitaine-cursors \
     otf-codenewroman-nerd
 
@@ -61,15 +93,7 @@ function configure_hyprland {
   # Not --now, starting it would take over the current TTY
   sudo systemctl enable sddm
 
-  # The red one is the default; the others go with Settings › Appearance's presets
-  cursor_version=$(get_latest_release "catppuccin/cursors")
-  downloads=$(mktemp -d)
-  for cursor in latte-red latte-mauve frappe-blue mocha-mauve; do
-    curl -fsSL "https://github.com/catppuccin/cursors/releases/download/$cursor_version/catppuccin-$cursor-cursors.zip" \
-      -o "$downloads/catppuccin-$cursor-cursors.zip"
-    unzip -o "$downloads/catppuccin-$cursor-cursors.zip" -d "$HOME/.local/share/icons/"
-  done
-  rm -rf "$downloads"
+  install_cursors
 
   # Only the first time: after that, Settings › Default apps changes it
   rsync -av --ignore-existing "$ROOT/dotfiles/.config/mimeapps.list" "$HOME/.config/mimeapps.list"
@@ -115,7 +139,7 @@ function configure_hyprland {
 
 function configure_docker {
   log_info "Installing docker and docker compose v2 latest."
-  pacman_install docker docker-compose
+  sudo pacman -S --needed --noconfirm docker docker-compose
 
   log_info "Adding $USER to docker group"
   create_group docker
@@ -127,7 +151,7 @@ function configure_docker {
 
 function configure_vim {
   log_info "Installing vim."
-  pacman_install vim
+  sudo pacman -S --needed --noconfirm vim
 
   mkdir -p ~/.vim/autoload ~/.vim/bundle
 
@@ -145,22 +169,16 @@ function configure_vim {
 
   log_info "Installing YouCompleteMe."
 
-  # It only needs building again when the checkout changed (1); a failed fetch (2) stops the setup
-  local ycm=~/.vim/bundle/YouCompleteMe status=0
-  get_latest_git https://github.com/ycm-core/YouCompleteMe.git "$ycm" --commit d4c91430b70a21ce471c8572400b647d313995b4 || status=$? # renovate: branch=master
-  case $status in
-    1)
-      git -C "$ycm" submodule update --init --recursive
-      python3 "$ycm/install.py"
-      ;;
-    2) log_error "Couldn't fetch YouCompleteMe."; return 1;;
-  esac
+  if ! get_latest_git https://github.com/ycm-core/YouCompleteMe.git ~/.vim/bundle/YouCompleteMe --commit d4c91430b70a21ce471c8572400b647d313995b4; then # renovate: branch=master
+    git -C ~/.vim/bundle/YouCompleteMe submodule update --init --recursive
+    python3 ~/.vim/bundle/YouCompleteMe/install.py
+  fi
 
   log_info "Copying vim config file."
   rsync -av "$ROOT/dotfiles/.vimrc" ~/.vimrc
 }
 
 function configure_tmux {
-  pacman_install tmux
+  sudo pacman -S --needed --noconfirm tmux
   rsync -av --delete "$ROOT/dotfiles/.config/tmux/" "$XDG_CONFIG_HOME/tmux/"
 }

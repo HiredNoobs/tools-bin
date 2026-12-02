@@ -50,9 +50,8 @@ function configure_bash {
 function configure_fish {
   sudo apt-get install -y fish
   install_starship
-  # Without --delete: fish keeps its own state here (fish_variables, funcsave'd functions), and
-  # context-setup writes conf.d/40-host.fish
-  rsync -av "$ROOT/dotfiles/.config/fish/" "$XDG_CONFIG_HOME/fish/"
+  # conf.d/40-host.fish is generated per host by context-setup
+  rsync -av --delete --exclude "conf.d/40-host.fish" "$ROOT/dotfiles/.config/fish/" "$XDG_CONFIG_HOME/fish/"
   rsync -av "$ROOT/dotfiles/.config/starship.toml" "$XDG_CONFIG_HOME/starship.toml"
 }
 

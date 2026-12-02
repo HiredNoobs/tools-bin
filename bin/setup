@@ -79,15 +79,7 @@ fi
 # Basically every command assumes that this directory exists.
 mkdir -p "$XDG_CONFIG_HOME"
 
-# No command, or one that doesn't exist, lists them
-[[ $# -gt 0 ]] || set -- help
-for WORD in "$@"; do
-  if ! declare -F "command_${WORD}" > /dev/null; then
-    log_error "Unknown command '$WORD'."
-    command_help
-    exit 1
-  fi
-done
-for WORD in "$@"; do
-  "command_${WORD}"
+for WORD in $@; do
+  CMD="command_${WORD}"
+  $CMD
 done
