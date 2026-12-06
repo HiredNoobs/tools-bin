@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 #
-# Installs the pinned vault, talosctl, kubectl and flux (each only when its version differs), then
-# configures the kube and Talos contexts for the Talos clusters this host manages (one per
-# talosconfig in ~/.talos/contexts) and records the default in ~/.config/bashrc/40-host (and
-# fish/conf.d/40-host.fish). Any existing kube contexts are replaced.
+# Installs the pinned vault, talosctl, kubectl, flux, helm and kustomize (each only when its version
+# differs), then configures the kube and Talos contexts for the Talos clusters this host manages
+# (one per talosconfig in ~/.talos/contexts) and records the default in ~/.config/bashrc/40-host
+# (and fish/conf.d/40-host.fish). Any existing kube contexts are replaced.
 #
 # Usage:
 # context-setup [--tools]
@@ -33,6 +33,13 @@ FLUX_VERSION="v2.10.0"
 # The Vault client, for vsecret.
 # renovate: datasource=github-releases depName=hashicorp/vault extractVersion=^v(?<version>.+)$
 VAULT_VERSION="2.2.2"
+
+# Helm and kustomize, to regenerate iac-k8s's stored chart roles (.forgejo/scripts/chart-rbac.py):
+# the versions its lint.yml pins, so they render what its CI does.
+# renovate: datasource=github-releases depName=helm/helm
+HELM_VERSION="v4.3.2"
+# renovate: datasource=github-releases depName=kubernetes-sigs/kustomize extractVersion=^kustomize/(?<version>.+)$
+KUSTOMIZE_VERSION="v5.8.3"
 
 # K8S contexts are the talosconfigs in $TALOS_CONTEXTS (<context>.yaml), which already have the
 # control plane IPs, so they don't need DNS.
@@ -162,12 +169,13 @@ function linux_arch {
 }
 
 # Downloads $1 and, if its checksum matches $3, installs it as $HERE/$2: the download itself, or
-# the file $2 in it when it's a .tar.gz or .zip.
+# the file $4 (by default $2) in it when it's a .tar.gz or .zip.
 function install_binary {
-  local url name checksum tmp
+  local url name checksum member tmp
   url="$1"
   name="$2"
   checksum="$3"
+  member="${4:-$name}"
   tmp=$(mktemp -d)
 
   log_info "Installing $name from $url"
@@ -184,11 +192,11 @@ function install_binary {
   fi
 
   case "$url" in
-    *.tar.gz) tar -xzf "$tmp/download" -C "$tmp" "$name";;
-    *.zip)    unzip -q "$tmp/download" "$name" -d "$tmp";;
-    *)        mv "$tmp/download" "$tmp/$name";;
+    *.tar.gz) tar -xzf "$tmp/download" -C "$tmp" "$member";;
+    *.zip)    unzip -q "$tmp/download" "$member" -d "$tmp";;
+    *)        mv "$tmp/download" "$tmp/$member";;
   esac
-  install -m 755 "$tmp/$name" "$HERE/$name"
+  install -m 755 "$tmp/$member" "$HERE/$name"
   rm -rf "$tmp"
 }
 
@@ -254,11 +262,42 @@ function install_vault {
   install_binary "$url/$archive" vault "$checksum"
 }
 
+function install_helm {
+  local arch archive checksum
+  arch=$(linux_arch)
+  archive="helm-$HELM_VERSION-linux-$arch.tar.gz"
+
+  if [[ "$(helm version --template '{{.Version}}' 2>/dev/null)" == "$HELM_VERSION" ]]; then
+    return 0
+  fi
+
+  checksum=$(curl -fsSL "https://get.helm.sh/$archive.sha256sum" | awk '{ print $1 }')
+
+  install_binary "https://get.helm.sh/$archive" helm "$checksum" "linux-$arch/helm"
+}
+
+function install_kustomize {
+  local arch archive url checksum
+  arch=$(linux_arch)
+  archive="kustomize_${KUSTOMIZE_VERSION}_linux_$arch.tar.gz"
+  url="https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2F$KUSTOMIZE_VERSION"
+
+  if [[ "$(kustomize version 2>/dev/null)" == "$KUSTOMIZE_VERSION" ]]; then
+    return 0
+  fi
+
+  checksum=$(curl -fsSL "$url/checksums.txt" | awk -v file="$archive" '$2 == file { print $1 }')
+
+  install_binary "$url/$archive" kustomize "$checksum"
+}
+
 function install_tools {
   install_vault
   install_talosctl
   install_kubectl
   install_flux
+  install_helm
+  install_kustomize
 }
 
 # -----------------------------------------------------

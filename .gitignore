@@ -3,6 +3,8 @@ bin/vault
 bin/talosctl
 bin/kubectl
 bin/flux
+bin/helm
+bin/kustomize
 
 # Installed by setup (bash, fish)
 bin/starship
