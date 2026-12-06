@@ -68,6 +68,25 @@ function container_lines {
     | @tsv'
 }
 
+# Deletes the system backups longhorn_backup made before $1, then the volume backups in $2 (one
+# per line): a system restore restores each volume from the backup its system backup recorded,
+# and nothing else removes these (not deleting the system backup, nor the nightly recurring job's
+# retention). Kept while a system backup made another way (the UI) exists, as it may use them.
+function delete_earlier_longhorn_backups {
+  local current="$1" volume_backups="$2" others
+
+  kubectl delete systembackups.longhorn.io --namespace longhorn-system \
+    -l "$LONGHORN_BACKUP_LABEL_KEY=$LONGHORN_BACKUP_LABEL_VALUE" --field-selector "metadata.name!=$current"
+
+  others=$(kubectl get systembackups.longhorn.io --namespace longhorn-system \
+    -l "$LONGHORN_BACKUP_LABEL_KEY!=$LONGHORN_BACKUP_LABEL_VALUE" -o name)
+  if [[ -n "$others" ]]; then
+    log_warning "Keeping the earlier volume backups (system-backup-*), these may restore from them: ${others//$'\n'/ }"
+  elif [[ -n "$volume_backups" ]]; then
+    xargs kubectl delete --namespace longhorn-system <<< "$volume_backups"
+  fi
+}
+
 # -----------------------------------------------------
 # Run functions
 # -----------------------------------------------------
@@ -105,11 +124,16 @@ function run_status {
 # A Longhorn system backup to its backup target: a new backup of every volume
 # (volumeBackupPolicy always), then Longhorn's own resources (settings, volumes, PVs/PVCs,
 # StorageClasses, recurring jobs) with them. Followed until it's Ready or fails; once it's
-# Ready the ones this made before are deleted (with their copy in the backup target), so there's
-# one. A failed one leaves the last good one. Their volume backups stay: those are managed by hand.
+# Ready the earlier ones and their volume backups are deleted, so there's one. A failed one
+# leaves the last good one.
 function run_longhorn_backup {
-  local name state last="" message
+  local name state last="" message backups earlier
   name="manual-backup-$(date -u +%Y%m%d-%H%M%S)"
+
+  # The volume backups earlier system backups made (system-backup-<id>), listed before this one
+  # makes its own.
+  backups=$(kubectl get backups.longhorn.io --namespace longhorn-system -o name)
+  earlier=$(grep '/system-backup-' <<< "$backups" || true)
 
   log_info "Creating Longhorn system backup $name on $(kubectl config current-context)."
   kubectl create -f - > /dev/null <<EOF
@@ -139,9 +163,8 @@ EOF
     fi
     case "$state" in
       Ready)
-        log_info "$name is ready, deleting the older ones."
-        kubectl delete systembackups.longhorn.io --namespace longhorn-system \
-          -l "$LONGHORN_BACKUP_LABEL_KEY=$LONGHORN_BACKUP_LABEL_VALUE" --field-selector "metadata.name!=$name"
+        log_info "$name is ready, deleting the older ones and their volume backups."
+        delete_earlier_longhorn_backups "$name" "$earlier"
         return 0
         ;;
       Error)
@@ -173,7 +196,8 @@ function command_status {
 }
 
 # A Longhorn system backup before an upgrade: every volume backed up now, plus Longhorn's own
-# resources, to its backup target. Waits until it's done, then replaces the previous one.
+# resources, to its backup target. Waits until it's done, then replaces the previous one and its
+# volume backups.
 function command_longhorn_backup {
   run_longhorn_backup
 }
