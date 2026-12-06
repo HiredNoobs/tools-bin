@@ -49,7 +49,7 @@ This does add this repo to the ``$PATH``.
 
 | Tool | Does |
 | --- | --- |
-| ``context-setup`` | A kube context for each Talos cluster this host manages, and the pinned ``talosctl``, ``kubectl``, ``flux`` and Vault client. |
+| ``context-setup`` | A kube context for each Talos cluster this host manages, and the pinned ``talosctl``, ``kubectl``, ``flux``, Vault client, ``helm`` and ``kustomize``. |
 | ``kc``, ``kns`` | Switch this shell's kube and Talos context, and the context's namespace. |
 | ``vsecret`` | Vault secrets in ``labv2``, synced to the cluster's ExternalSecrets. |
 | ``deployment`` | ``deployment status``: each pod's containers, image, node and state. ``deployment longhorn_backup``: a Longhorn system backup before an upgrade. |

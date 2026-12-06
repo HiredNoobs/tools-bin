@@ -48,6 +48,10 @@
       "prBodyNotes": ["Merge with iac-k8s's flux PR for the same version."]
     },
     {
+      "matchPackageNames": ["helm/helm", "kubernetes-sigs/kustomize"],
+      "prBodyNotes": ["Merge with iac-k8s's lint.yml PR for the same version."]
+    },
+    {
       "matchPackageNames": ["hashicorp/vault"],
       "prBodyNotes": ["Merge with iac-homelab's vault PR for the same version."]
     }
