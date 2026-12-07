@@ -25,7 +25,7 @@ TALOS_CONTEXTS="$HOME/.talos/contexts"
 # renovate: datasource=github-releases depName=siderolabs/talos
 TALOSCTL_VERSION="v1.14.7"
 # renovate: datasource=github-releases depName=kubernetes/kubernetes
-KUBECTL_VERSION="v1.37.2"
+KUBECTL_VERSION="v1.37.3"
 
 # renovate: datasource=github-releases depName=fluxcd/flux2
 FLUX_VERSION="v2.10.1"
