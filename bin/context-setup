@@ -37,7 +37,7 @@ VAULT_VERSION="2.2.2"
 # Helm and kustomize, to regenerate iac-k8s's stored chart roles (.forgejo/scripts/chart-rbac.py):
 # the versions its lint.yml pins, so they render what its CI does.
 # renovate: datasource=github-releases depName=helm/helm
-HELM_VERSION="v4.3.2"
+HELM_VERSION="v4.3.3"
 # renovate: datasource=github-releases depName=kubernetes-sigs/kustomize extractVersion=^kustomize/(?<version>.+)$
 KUSTOMIZE_VERSION="v5.8.3"
 
