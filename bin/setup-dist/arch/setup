@@ -100,7 +100,7 @@ function configure_vim {
 
   log_info "Installing YouCompleteMe."
 
-  if ! get_latest_git https://github.com/ycm-core/YouCompleteMe.git ~/.vim/bundle/YouCompleteMe --commit d4c91430b70a21ce471c8572400b647d313995b4; then # renovate: branch=master
+  if ! get_latest_git https://github.com/ycm-core/YouCompleteMe.git ~/.vim/bundle/YouCompleteMe --commit bbbf631c968a86d2af085baf81c96c5482696371; then # renovate: branch=master
     git -C ~/.vim/bundle/YouCompleteMe submodule update --init --recursive
     python3 ~/.vim/bundle/YouCompleteMe/install.py
   fi
