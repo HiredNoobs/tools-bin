@@ -28,7 +28,7 @@ TALOSCTL_VERSION="v1.14.7"
 KUBECTL_VERSION="v1.37.3"
 
 # renovate: datasource=github-releases depName=fluxcd/flux2
-FLUX_VERSION="v2.10.1"
+FLUX_VERSION="v2.10.2"
 
 # The Vault client, for vsecret.
 # renovate: datasource=github-releases depName=hashicorp/vault extractVersion=^v(?<version>.+)$
